@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/amalpotra/agentply/internal/manifest"
 	"github.com/amalpotra/agentply/internal/source"
@@ -34,6 +35,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	if len(l.Layers) > 0 {
 		report.Problems = append(report.Problems, manifest.Validate(l.Layers, manifest.Merge(l.Layers))...)
 	}
+	report.Warnings = append(report.Warnings, l.unpinned()...)
 	report.Valid = len(report.Problems) == 0
 
 	if *asJSON {
@@ -53,6 +55,26 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 		return ExitFail
 	}
 	return ExitOK
+}
+
+// unpinned warns about git sources with no @ref, which follow the default branch, in layers on disk; extends in the local layer aren't followed, so they're skipped.
+func (r *loaded) unpinned() []string {
+	var warnings []string
+	for _, l := range r.Layers {
+		if r.fromCache(l.Path) {
+			continue
+		}
+		sources := l.Manifest.Skills
+		if l.Kind != manifest.Local {
+			sources = slices.Concat(l.Manifest.Extends, sources)
+		}
+		for _, s := range sources {
+			if src, err := source.Parse(s); err == nil && src.Ref == "" {
+				warnings = append(warnings, fmt.Sprintf("%s: %q isn't pinned, so it follows the default branch; add @<tag> or @<commit>", l.Path, s))
+			}
+		}
+	}
+	return warnings
 }
 
 func writeJSON(w io.Writer, v any) error {

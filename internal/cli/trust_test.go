@@ -132,3 +132,15 @@ func TestRepoCantExtendTheCache(t *testing.T) {
 		t.Errorf("repo extending a cached file: exit %d\n%s", code, out)
 	}
 }
+
+func TestUnpinnedSkipsFetchedLayers(t *testing.T) {
+	org := newOrgRepo(t, `{"version":1,"skills":["github:acme/x//y"]}`)
+	repo := gitRepo(t, `{"version":1}`, nil)
+	t.Setenv("PLY_CACHE_DIR", filepath.Join(t.TempDir(), "cache"))
+	writeFile(t, userManifestPath(), `{"version":1,"extends":["`+org.url+`"]}`)
+
+	code, out := ply(t, "validate", repo)
+	if code != ExitOK || !strings.Contains(out, org.url+`" isn't pinned`) || strings.Contains(out, "acme/x//y") {
+		t.Errorf("want a warning for the user layer's extends only: exit %d\n%s", code, out)
+	}
+}

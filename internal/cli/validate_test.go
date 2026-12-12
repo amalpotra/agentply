@@ -30,6 +30,7 @@ func TestValidate(t *testing.T) {
 		wantCode   int
 		wantStdout []string
 		wantStderr []string
+		notStderr  []string
 	}{
 		{name: "valid with user catalogue", repo: `{"version":1,"mcp":["github"],"plugins":["lint@acme"]}`, user: userLayer,
 			wantCode: ExitOK, wantStdout: []string{"ply.json: valid"}},
@@ -40,6 +41,10 @@ func TestValidate(t *testing.T) {
 		{name: "broken repo manifest", repo: `{"version":1,`, wantCode: ExitFail, wantStdout: []string{"ply.json: unexpected end of JSON input"}},
 		{name: "unknown key warns", repo: `{"version":1,"hooks":1}`,
 			wantCode: ExitOK, wantStderr: []string{`unknown key "hooks" ignored`}},
+		{name: "unpinned git skill warns", repo: `{"version":1,"skills":["github:acme/skills//a","github:acme/skills//b@v1","./local"]}`,
+			wantCode: ExitOK, wantStderr: []string{`"github:acme/skills//a" isn't pinned`}, notStderr: []string{"skills//b@v1", "./local"}},
+		{name: "local layer extends isn't checked for pins", repo: `{"version":1}`, local: `{"version":1,"extends":["github:acme/cfg"]}`,
+			wantCode: ExitOK, wantStderr: []string{"only followed in ply.json"}, notStderr: []string{"isn't pinned"}},
 		{name: "untrusted remote extends", repo: `{"version":1,"extends":["github:acme/ply@v1"]}`,
 			wantCode: ExitFail, wantStdout: []string{`extends "github:acme/ply@v1": not trusted yet; run ply trust github:acme/ply`}},
 		{name: "newer user layer is skipped", repo: `{"version":1}`, user: `{"version":9}`,
@@ -74,6 +79,11 @@ func TestValidate(t *testing.T) {
 			for _, want := range tt.wantStderr {
 				if !strings.Contains(stderr.String(), want) {
 					t.Errorf("stderr %q doesn't contain %q", stderr.String(), want)
+				}
+			}
+			for _, not := range tt.notStderr {
+				if strings.Contains(stderr.String(), not) {
+					t.Errorf("stderr %q contains %q", stderr.String(), not)
 				}
 			}
 		})
