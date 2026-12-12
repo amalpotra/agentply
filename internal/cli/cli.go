@@ -19,6 +19,7 @@ Usage:
   ply <command> [arguments]
 
 Commands:
+  validate  Check ply.json, plus your user and local layers [--json] [path]
   version   Print the ply version
   help      Show this help
 `
@@ -33,6 +34,8 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return ExitOK
+	case "validate":
+		return runValidate(args[1:], stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintf(stdout, "ply %s\n", version)
 		return ExitOK

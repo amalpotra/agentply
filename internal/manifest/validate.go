@@ -7,8 +7,8 @@ import (
 
 // Problem is one reason a merged config is invalid.
 type Problem struct {
-	Path    string
-	Message string
+	Path    string `json:"path"`
+	Message string `json:"message"`
 }
 
 func (p Problem) String() string { return p.Path + ": " + p.Message }
