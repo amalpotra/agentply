@@ -2,37 +2,37 @@ package manifest
 
 // Source names the layer an item or value came from.
 type Source struct {
-	Kind Kind
-	Path string
+	Kind Kind   `json:"layer"`
+	Path string `json:"path"`
 }
 
 // Item is one list entry and every layer that lists it, in merge order.
 type Item struct {
-	Name string
-	From []Source
+	Name string   `json:"name"`
+	From []Source `json:"from"`
 }
 
 // Value is a single setting and the layer whose value won.
 type Value struct {
-	Value string
-	From  Source
+	Value string `json:"value"`
+	From  Source `json:"from"`
 }
 
 // Entry is a catalogue server and the layer that defined it first.
 type Entry struct {
-	Server Server
-	From   Source
+	Server Server `json:"server"`
+	From   Source `json:"from"`
 }
 
 // Result is the merged view of all layers.
 type Result struct {
-	Skills       []Item
-	MCP          []Item
-	Plugins      []Item
-	Agents       []Item
-	Marketplaces []Item
-	Defaults     map[string]map[string]Value
-	Catalogue    map[string]Entry
+	Skills       []Item                      `json:"skills"`
+	MCP          []Item                      `json:"mcp"`
+	Plugins      []Item                      `json:"plugins"`
+	Agents       []Item                      `json:"agents"`
+	Marketplaces []Item                      `json:"marketplaces"`
+	Defaults     map[string]map[string]Value `json:"defaults"`
+	Catalogue    map[string]Entry            `json:"catalogue"`
 }
 
 // Merge combines layers in order: lists only grow, single values take the last layer's value, and the first definition of a catalogue server wins; repo and local layers never add to the catalogue or the allowed marketplaces.
