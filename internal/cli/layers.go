@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/amalpotra/agentply/internal/manifest"
 )
@@ -73,6 +75,11 @@ func loadLayers(repoPath string) loaded {
 		return r
 	}
 	r.Layers = []manifest.Layer{repo}
+	repoDir, err := filepath.Abs(filepath.Dir(repoPath))
+	if err != nil {
+		fail(repoPath, err)
+		return r
+	}
 
 	optional := []struct {
 		kind manifest.Kind
@@ -85,25 +92,108 @@ func loadLayers(repoPath string) loaded {
 		if o.path == "" {
 			continue
 		}
-		l, warnings, err := manifest.Load(o.kind, o.path)
-		r.Warnings = append(r.Warnings, warnings...)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-		case errors.Is(err, manifest.ErrNewerVersion):
-			r.Warnings = append(r.Warnings, err.Error()+"; layer skipped")
-		case err != nil:
-			fail(o.path, err)
-		default:
+		if l, ok := r.load(o.kind, o.path, true); ok {
 			r.Layers = append(r.Layers, l)
 		}
 	}
 
+	var parents []manifest.Layer
 	for _, l := range r.Layers {
-		if len(l.Manifest.Extends) > 0 {
-			r.Warnings = append(r.Warnings, l.Path+": \"extends\" is not followed yet, so servers and marketplaces from those layers are unknown")
+		if l.Kind == manifest.Local {
+			if len(l.Manifest.Extends) > 0 {
+				r.Warnings = append(r.Warnings, l.Path+": \"extends\" is only followed in ply.json and the user layer")
+			}
+			continue
 		}
+		parents = append(parents, r.ancestors(l, repoDir, nil)...)
 	}
+	r.Layers = append(parents, r.Layers...)
 	return r
+}
+
+// load reads one layer; a missing file is skipped when optional, and a newer version is always skipped with a warning.
+func (r *loaded) load(kind manifest.Kind, path string, optional bool) (manifest.Layer, bool) {
+	l, warnings, err := manifest.Load(kind, path)
+	r.Warnings = append(r.Warnings, warnings...)
+	switch {
+	case err == nil:
+		return l, true
+	case errors.Is(err, fs.ErrNotExist) && optional:
+	case errors.Is(err, fs.ErrNotExist):
+		r.Problems = append(r.Problems, manifest.Problem{Path: path, Message: "not found"})
+	case errors.Is(err, manifest.ErrNewerVersion):
+		r.Warnings = append(r.Warnings, err.Error()+"; layer skipped")
+	default:
+		r.Problems = append(r.Problems, manifest.Problem{Path: path, Message: err.Error()})
+	}
+	return manifest.Layer{}, false
+}
+
+// ancestors returns the layers that l extends, deepest first. Only local paths outside the repo are followed: a file inside the repo could otherwise grant itself a catalogue.
+func (r *loaded) ancestors(l manifest.Layer, repoDir string, chain []string) []manifest.Layer {
+	var out []manifest.Layer
+	problem := func(format string, args ...any) {
+		r.Problems = append(r.Problems, manifest.Problem{Path: l.Path, Message: fmt.Sprintf(format, args...)})
+	}
+	for _, ref := range l.Manifest.Extends {
+		if !isLocalRef(ref) {
+			r.Warnings = append(r.Warnings, fmt.Sprintf("%s: extends %q: remote layers are not followed yet", l.Path, ref))
+			continue
+		}
+		path, err := resolveExtends(filepath.Dir(l.Path), ref)
+		if err != nil {
+			problem("extends %q: %v", ref, err)
+			continue
+		}
+		if within(repoDir, path) {
+			problem("extends %q: points inside the repo; org and team layers must live outside it", ref)
+			continue
+		}
+		if slices.Contains(chain, path) {
+			problem("extends %q: cycle", ref)
+			continue
+		}
+		parent, ok := r.load(manifest.Org, path, false)
+		if !ok {
+			continue
+		}
+		if len(parent.Manifest.Extends) > 0 {
+			parent.Kind = manifest.Team
+		}
+		out = append(out, r.ancestors(parent, repoDir, append(chain, path))...)
+		out = append(out, parent)
+	}
+	return out
+}
+
+func isLocalRef(ref string) bool {
+	return strings.HasPrefix(ref, "./") || strings.HasPrefix(ref, "../") || filepath.IsAbs(ref)
+}
+
+// resolveExtends turns ref into an absolute file path with symlinks resolved, adding ply.json for a folder.
+func resolveExtends(base, ref string) (string, error) {
+	if !filepath.IsAbs(ref) {
+		ref = filepath.Join(base, ref)
+	}
+	path, err := filepath.EvalSymlinks(ref)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", errors.New("not found")
+	}
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		path = filepath.Join(path, "ply.json")
+	}
+	return filepath.Abs(path)
+}
+
+func within(dir, path string) bool {
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func userManifestPath() string {

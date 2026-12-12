@@ -2,12 +2,7 @@
 
 This page says exactly what `ply` writes for each agent, where, and how to undo it. `ply` never edits a committed file. Everything it writes per repo is kept out of git with your repo's exclude file, and recorded so `ply clean` can remove it.
 
-| Agent | Status |
-|---|---|
-| Claude Code | planned for v0.1 |
-| Codex | planned for v0.1 |
-| Copilot CLI | planned for v0.2 |
-| Gemini CLI | planned for v0.2 |
+Support for all four agents is planned; none is wired up yet. Claude Code and Codex come first, then Copilot CLI and Gemini CLI.
 
 ## What `ply` writes
 

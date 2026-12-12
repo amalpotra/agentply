@@ -68,6 +68,7 @@ Layers merge from top to bottom with two rules:
 }
 ```
 
+- **`extends`** names the org and team layers above this one, as git sources or local paths such as `../agent-config/teams/payments`. A local path must point outside the repo, so a repo can't grant itself a catalogue. The user layer can use `extends` too.
 - **`skills`** are local folders or git sources. Pin a git source with `@ref` to control when changes reach you; leave it unpinned to track the default branch.
 - **`mcp`** names servers from the **catalogue** (see Trust). A repo can't define a server inline.
 - **`plugins`** are marketplace plugins, for agents that support them.
@@ -136,12 +137,18 @@ This fails the pull request when `ply.json` is invalid, names an MCP server outs
 
 Most people start their agent directly, not through `ply run`. For agents with a session-start hook, `ply` can install one that runs `ply sync --check` and prints one line when the repo has drifted. It never blocks your session and never uses the network.
 
-## Roadmap
+## Status
 
-- **v0.1:** manifest, merge, `status`, `validate`, `sync` (`--dry-run`, `--check`), `clean`; skills and MCP for Claude Code and Codex.
-- **v0.2:** Copilot CLI and Gemini CLI; plugins; remote `extends`; the trust prompt.
-- **v0.3:** sub-agent conversion, the drift hook, the GitHub Action.
-- **Later:** Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
+Early and not released yet.
+
+**Works now:** the manifest, layered merge (including `extends` to local paths), `ply status` and `ply validate`.
+
+**Planned:**
+
+- `sync` (with `--dry-run` and `--check`) and `clean`, starting with skills and MCP servers for Claude Code and Codex.
+- Copilot CLI and Gemini CLI; plugins; `extends` from git; the trust prompt.
+- Sub-agent conversion, the drift hook, the GitHub Action.
+- Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 
 ## Non-goals
 

@@ -39,7 +39,7 @@ func TestValidate(t *testing.T) {
 			wantCode: ExitFail, wantStdout: []string{`ply.local.json: catalogue server "x": a local layer can't define MCP servers`}},
 		{name: "broken repo manifest", repo: `{"version":1,`, wantCode: ExitFail, wantStdout: []string{"ply.json:"}},
 		{name: "unknown key and extends warn", repo: `{"version":1,"extends":["github:acme/ply"],"hooks":1}`,
-			wantCode: ExitOK, wantStderr: []string{`unknown key "hooks" ignored`, `"extends" is not followed yet`}},
+			wantCode: ExitOK, wantStderr: []string{`unknown key "hooks" ignored`, `remote layers are not followed yet`}},
 		{name: "newer user layer is skipped", repo: `{"version":1}`, user: `{"version":9}`,
 			wantCode: ExitOK, wantStderr: []string{"layer skipped"}},
 		{name: "two paths", repo: `{"version":1}`, args: []string{"a", "b"}, wantCode: ExitUsage},
