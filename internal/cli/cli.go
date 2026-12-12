@@ -1,0 +1,43 @@
+// Package cli parses ply's command line and dispatches to its commands.
+package cli
+
+import (
+	"fmt"
+	"io"
+)
+
+// Exit codes shared by every command.
+const (
+	ExitOK    = 0
+	ExitFail  = 1
+	ExitUsage = 2
+)
+
+const usage = `ply: one config for every coding agent your team uses, in layers.
+
+Usage:
+  ply <command> [arguments]
+
+Commands:
+  version   Print the ply version
+  help      Show this help
+`
+
+// Run executes the command named by args and returns the process exit code.
+func Run(args []string, version string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return ExitUsage
+	}
+	switch args[0] {
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, usage)
+		return ExitOK
+	case "version", "--version":
+		fmt.Fprintf(stdout, "ply %s\n", version)
+		return ExitOK
+	default:
+		fmt.Fprintf(stderr, "ply: unknown command %q\n\n%s", args[0], usage)
+		return ExitUsage
+	}
+}
