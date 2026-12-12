@@ -208,20 +208,29 @@ func TestFetchFallsBackToCache(t *testing.T) {
 	if _, err := cache.Fetch(src); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(r.dir, r.dir+".gone"); err != nil {
-		t.Fatal(err)
-	}
+	closed := "git://127.0.0.1:9/skills.git"
+	r.git("--git-dir", filepath.Join(cache.Dir, "repos", repoKey(r.url())+".git"), "remote", "set-url", "origin", closed)
 
 	cache = Cache{Dir: cache.Dir, Online: true}
 	dir, err := cache.Fetch(src)
 	if !errors.Is(err, ErrUsingCache) || read(t, dir) != "v1" {
 		t.Errorf("cached branch with remote gone: dir %q, err %v", dir, err)
 	}
+	bareDir := filepath.Join(cache.Dir, "repos", repoKey(r.url())+".git")
+	r.git("--git-dir", bareDir, "remote", "set-url", "origin", r.url()+"-renamed")
+	cache = Cache{Dir: cache.Dir, Online: true}
+	if dir, err := cache.Fetch(src); !errors.Is(err, ErrUsingCache) || read(t, dir) != "v1" {
+		t.Errorf("cached branch, refresh fails for another reason: dir %q, err %v", dir, err)
+	}
+	r.git("--git-dir", bareDir, "remote", "set-url", "origin", closed)
 	if _, err := cache.Fetch(Source{URL: r.url(), Path: "skills/a", Ref: "other"}); !errors.Is(err, ErrUnreachable) {
 		t.Errorf("uncached branch with remote gone: err = %v, want ErrUnreachable", err)
 	}
-	if _, err := cache.Fetch(Source{URL: r.url() + "-missing", Path: "skills/a"}); !errors.Is(err, ErrUnreachable) {
-		t.Errorf("never cloned: err = %v, want ErrUnreachable", err)
+	if _, err := cache.Fetch(Source{URL: closed, Path: "skills/a"}); !errors.Is(err, ErrUnreachable) {
+		t.Errorf("never cloned, can't connect: err = %v, want ErrUnreachable", err)
+	}
+	if _, err := cache.Fetch(Source{URL: r.url() + "-missing", Path: "skills/a"}); err == nil || errors.Is(err, ErrUnreachable) {
+		t.Errorf("repo doesn't exist: err = %v, want an error that isn't ErrUnreachable", err)
 	}
 }
 
@@ -270,6 +279,30 @@ func TestUntarKeepsLinksInsideOnly(t *testing.T) {
 	for _, name := range []string{"up.md", "abs.md", "drive.md", "back.md", "s.md"} {
 		if _, err := os.Lstat(filepath.Join(dir, "skill", name)); err == nil {
 			t.Errorf("%s: link escaping the tree was written", name)
+		}
+	}
+}
+
+func TestFetchErrorMessage(t *testing.T) {
+	src := Source{URL: "https://github.com/acme/skills.git"}
+	for _, tt := range []struct {
+		gitErr, want string
+		network      bool
+	}{
+		{"git fetch: fatal: unable to access 'https://github.com/acme/skills.git/': Could not resolve host: github.com",
+			"can't reach github.com/acme/skills: Could not resolve host: github.com", true},
+		{"git clone: remote: Repository not found.\nfatal: repository 'https://github.com/acme/skills.git/' not found",
+			"can't fetch github.com/acme/skills: repository 'https://github.com/acme/skills.git/' not found", false},
+		{"git fetch: fatal: couldn't find remote ref main",
+			"can't fetch github.com/acme/skills: couldn't find remote ref main", false},
+		{"git clone: fatal: unable to connect to 127.0.0.1:\n127.0.0.1[0: 127.0.0.1]: errno=Connection refused",
+			"can't reach github.com/acme/skills: unable to connect to 127.0.0.1: 127.0.0.1[0: 127.0.0.1]: errno=Connection refused", true},
+		{"git clone: fatal: '/tmp/gone' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
+			"can't fetch github.com/acme/skills: '/tmp/gone' does not appear to be a git repository", false},
+	} {
+		err := fetchError(src, errors.New(tt.gitErr))
+		if err.Error() != tt.want || errors.Is(err, ErrUnreachable) != tt.network {
+			t.Errorf("fetchError(%q) = %q (unreachable %v), want %q (%v)", tt.gitErr, err, errors.Is(err, ErrUnreachable), tt.want, tt.network)
 		}
 	}
 }

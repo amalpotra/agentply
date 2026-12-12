@@ -225,11 +225,7 @@ func TestClean(t *testing.T) {
 }
 
 func TestSyncSkipsUnreachableGitSkills(t *testing.T) {
-	gone := filepath.ToSlash(filepath.Join(t.TempDir(), "gone"))
-	if !strings.HasPrefix(gone, "/") {
-		gone = "/" + gone
-	}
-	missing := "git:file://" + gone + "//skills/x@main"
+	missing := "git:git://127.0.0.1:9/skills.git//x@main"
 	repo := gitRepo(t, `{"version":1,"skills":["./skills/release","`+missing+`"]}`, map[string]string{"skills/release/SKILL.md": skillFile})
 	t.Setenv("PLY_CACHE_DIR", filepath.Join(t.TempDir(), "cache"))
 
@@ -249,5 +245,18 @@ func TestSyncLocalSkillsNeedNoCacheFolder(t *testing.T) {
 	}
 	if code, out := ply(t, "sync", repo); code != ExitOK {
 		t.Fatalf("sync: exit %d\n%s", code, out)
+	}
+}
+
+func TestSyncFailsOnMissingGitRepo(t *testing.T) {
+	gone := filepath.ToSlash(filepath.Join(t.TempDir(), "gone"))
+	if !strings.HasPrefix(gone, "/") {
+		gone = "/" + gone
+	}
+	repo := gitRepo(t, `{"version":1,"skills":["./skills/release","git:file://`+gone+`//x@main"]}`, map[string]string{"skills/release/SKILL.md": skillFile})
+	t.Setenv("PLY_CACHE_DIR", filepath.Join(t.TempDir(), "cache"))
+
+	if code, out := ply(t, "sync", repo); code != ExitFail || !strings.Contains(out, "can't fetch") {
+		t.Fatalf("sync with a missing repo: exit %d\n%s", code, out)
 	}
 }

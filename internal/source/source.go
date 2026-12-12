@@ -80,8 +80,8 @@ func Parse(s string) (Source, error) {
 	return src, nil
 }
 
-// ErrUnreachable wraps a failed clone, when nothing for the source is cached yet.
-var ErrUnreachable = errors.New("can't reach the repository")
+// ErrUnreachable wraps a fetch that failed because git couldn't connect, as opposed to a missing repo or refused access.
+var ErrUnreachable = errors.New("can't reach")
 
 // ErrUsingCache wraps a failed refresh when Fetch fell back to the copy already in the cache.
 var ErrUsingCache = errors.New("using the cached copy")
@@ -109,7 +109,7 @@ func DefaultDir() (string, error) {
 
 var hexCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
-// Fetch returns the local folder holding src at its ref, fetching it if the cache allows. When a refresh fails but the cache can still serve the ref, it returns that folder together with an error wrapping ErrUsingCache.
+// Fetch returns the local folder holding src at its ref, fetching it if the cache allows. When a refresh fails for any reason but the cache can still serve the ref, it returns that folder together with an error wrapping ErrUsingCache.
 func (c *Cache) Fetch(src Source) (string, error) {
 	if c.Dir == "" {
 		dir, err := DefaultDir()
@@ -128,7 +128,7 @@ func (c *Cache) Fetch(src Source) (string, error) {
 			return "", err
 		}
 		if _, err := git("", "clone", "--bare", "--filter=blob:none", "--quiet", "--", src.URL, bare); err != nil {
-			return "", fmt.Errorf("%w: %v", ErrUnreachable, err)
+			return "", fetchError(src, err)
 		}
 		c.markFetched(bare)
 	}
@@ -136,7 +136,9 @@ func (c *Cache) Fetch(src Source) (string, error) {
 	var fetchErr error
 	commit, fixed := c.resolve(bare, src.Ref)
 	if !fixed && c.Online && !c.fetched[bare] {
-		if _, fetchErr = git(bare, "fetch", "--quiet", "--force", "--tags", "origin", "+refs/heads/*:refs/heads/*"); fetchErr == nil {
+		if _, err := git(bare, "fetch", "--quiet", "--force", "--tags", "origin", "+refs/heads/*:refs/heads/*"); err != nil {
+			fetchErr = fetchError(src, err)
+		} else {
 			c.markFetched(bare)
 		}
 		commit, _ = c.resolve(bare, src.Ref)
@@ -144,7 +146,7 @@ func (c *Cache) Fetch(src Source) (string, error) {
 	if commit == "" {
 		switch {
 		case fetchErr != nil:
-			return "", fmt.Errorf("%w: %v", ErrUnreachable, fetchErr)
+			return "", fetchErr
 		case !c.Online:
 			return "", ErrNotFetched
 		default:
@@ -159,7 +161,7 @@ func (c *Cache) Fetch(src Source) (string, error) {
 		}
 		if err := extract(bare, commit, tree); err != nil {
 			if fetchErr != nil {
-				return "", fmt.Errorf("%w: %v", ErrUnreachable, err)
+				return "", fetchError(src, err)
 			}
 			return "", err
 		}
@@ -169,9 +171,42 @@ func (c *Cache) Fetch(src Source) (string, error) {
 		return "", fmt.Errorf("%s has no folder %q at %s", src.URL, src.Path, short(commit))
 	}
 	if fetchErr != nil {
-		return dir, fmt.Errorf("%w: %v", ErrUsingCache, fetchErr)
+		return dir, fmt.Errorf("%v; %w", fetchErr, ErrUsingCache)
 	}
 	return dir, nil
+}
+
+// networkErrors are what git prints when it can't connect at all; anything else, such as a missing repo or refused access, stays an error.
+var networkErrors = []string{
+	"could not resolve host", "could not resolve hostname", "temporary failure in name resolution",
+	"failed to connect", "couldn't connect to server", "unable to connect", "connection refused",
+	"connection timed out", "operation timed out", "network is unreachable", "no route to host", "connection reset",
+}
+
+// fetchError says which repo couldn't be fetched and why, in git's first fatal line, wrapping ErrUnreachable when git couldn't connect.
+func fetchError(src Source, err error) error {
+	lines := strings.Split(strings.TrimSpace(err.Error()), "\n")
+	reason := strings.TrimSpace(lines[len(lines)-1])
+	for i, line := range lines {
+		if _, after, ok := strings.Cut(line, "fatal: "); ok {
+			reason = strings.TrimSpace(after)
+			if strings.HasSuffix(reason, ":") && i+1 < len(lines) {
+				reason += " " + strings.TrimSpace(lines[i+1])
+			}
+			break
+		}
+	}
+	if _, after, ok := strings.Cut(reason, "': "); ok && strings.Contains(reason, "unable to access '") {
+		reason = after
+	}
+	key := filepath.ToSlash(repoKey(src.URL))
+	text := strings.ToLower(err.Error())
+	for _, n := range networkErrors {
+		if strings.Contains(text, n) {
+			return fmt.Errorf("%w %s: %s", ErrUnreachable, key, reason)
+		}
+	}
+	return fmt.Errorf("can't fetch %s: %s", key, reason)
 }
 
 func (c *Cache) markFetched(bare string) {
