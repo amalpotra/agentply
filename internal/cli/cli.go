@@ -19,8 +19,8 @@ Usage:
   ply <command> [arguments]
 
 Commands:
-  run       Sync, then start an agent with the repo's MCP servers: ply run <claude|codex|copilot|gemini> [args]
-  sync      Link shared skills into this repo [--dry-run] [--check] [--json] [path]
+  run       Sync, then start an agent with the repo's MCP servers and plugins: ply run <claude|codex|copilot|gemini> [args]
+  sync      Link shared skills into this repo and fetch plugins [--dry-run] [--check] [--json] [path]
   clean     Remove everything ply wrote in this repo [--dry-run] [--json] [path]
   status    Show the merged config and where each item came from [--json] [--explain item] [path]
   validate  Check ply.json, plus your user and local layers [--json] [path]

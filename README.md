@@ -1,12 +1,14 @@
-# agentply
+<div align="center">
 
-> **Status: early.** Skills, MCP servers, plugins, trust, approval and CI validation work today; [Status](#status) lists what's planned. Issues and comments are welcome.
->
-> The project is `agentply`; the command is `ply`.
+# agentply
 
 **One config for every coding agent your team uses, in layers.**
 
-`ply` reads layered config files from your org, team, repo and machine, merges them, and gives the result to each coding agent: skills, MCP servers and plugins today, with sub-agents and defaults planned. You declare things once and every agent gets them. Nobody has to keep three copies in step.
+[![CI](https://github.com/amalpotra/agentply/actions/workflows/ci.yml/badge.svg)](https://github.com/amalpotra/agentply/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/amalpotra/agentply)](https://github.com/amalpotra/agentply/releases) [![Go](https://img.shields.io/github/go-mod/go-version/amalpotra/agentply)](go.mod) [![Licence](https://img.shields.io/github/license/amalpotra/agentply)](LICENSE)
+
+</div>
+
+Your org, your team, each repo and you all have opinions about which skills, MCP servers and plugins an agent should have. `ply` reads them as layers, merges them, and hands the result to whichever agent you start. Declare things once; every agent gets them; `ply` tells you where each one came from.
 
 ```console
 $ ply status
@@ -19,6 +21,56 @@ mcp
 plugins
   lint@acme-marketplace  org
 ```
+
+`ply` is early: the command is `ply`, the project is `agentply`, and [Status](#status) lists what's planned. Issues and comments are welcome.
+
+## Quick start
+
+**1. Install.** With Go:
+
+```bash
+go install github.com/amalpotra/agentply/cmd/ply@latest
+```
+
+Or download a binary for macOS, Linux or Windows from the [releases page](https://github.com/amalpotra/agentply/releases).
+
+**2. Define your MCP servers once**, in your user layer at `~/.config/ply/ply.json`. Repos can only name servers from this catalogue, never define their own:
+
+```json
+{
+  "version": 1,
+  "catalogue": {
+    "github": { "url": "https://api.githubcopilot.com/mcp/", "auth": "oauth" }
+  }
+}
+```
+
+**3. Say what a repo needs**, in `ply.json` at its root, and commit it so everyone gets the same setup:
+
+```json
+{
+  "version": 1,
+  "skills": ["github:anthropics/skills//skills/pdf@main"],
+  "mcp": ["github"]
+}
+```
+
+**4. Sync and start your agent:**
+
+```console
+$ ply sync
+link .agents/skills/pdf -> ~/Library/Caches/ply/trees/github.com/anthropics/skills/c82f95b…/skills/pdf
+link .claude/skills/pdf -> ~/Library/Caches/ply/trees/github.com/anthropics/skills/c82f95b…/skills/pdf
+update git exclude .git/info/exclude
+update record .git/ply/state.json
+
+$ ply run <agent>
+ply.json asks for these:
+  MCP servers: github
+Allow them in this repo? [y/N] y
+```
+
+Your agent starts with the skill and the GitHub server for this session. The links are kept out of git, `ply status` shows where everything came from, and `ply clean` removes it all. When a team wants to share the catalogue, it moves into an org layer that each repo's `ply.json` names in `extends`.
 
 ## Why
 
@@ -42,6 +94,17 @@ Tools exist that sync one person's config across agents. `ply` is for teams. Con
 | **repo** | `ply.json` at the repo root, committed | the repo's maintainers |
 | **user** | `~/.config/ply/ply.json` | you, applies everywhere |
 | **local** | `ply.local.json` at the repo root, never committed | you, this repo only |
+
+```mermaid
+flowchart LR
+  org["org<br/>github:acme/agent-config"] --> team["team<br/>…//teams/payments"] --> repo["repo<br/>ply.json"] --> user["user<br/>~/.config/ply/ply.json"] --> local["local<br/>ply.local.json"]
+  local --> ply(("ply"))
+  ply --> claude["Claude Code"]
+  ply --> codex["Codex"]
+  ply --> copilot["Copilot CLI"]
+  ply --> gemini["Gemini CLI"]
+  ply --> more["…"]
+```
 
 Layers merge from top to bottom with two rules:
 
@@ -71,7 +134,7 @@ Layers merge from top to bottom with two rules:
 - **`extends`** names the org and team layers above this one, as git sources or local paths such as `../agent-config/teams/payments`. A local path must point outside the repo, so a repo can't grant itself a catalogue. The user layer can use `extends` too.
 - **`skills`** are local folders or git sources. Pin a git source with `@ref` to control when changes reach you; leave it unpinned to track the default branch.
 - **`mcp`** names servers from the **catalogue** (see Trust). A repo can't define a server inline.
-- **`plugins`** are `name@marketplace` plugins from a marketplace your org or user layer defines. They reach Claude Code and Copilot CLI through `ply run`.
+- **`plugins`** are `name@marketplace` plugins from a marketplace your org or user layer defines. They reach agents that can load plugins for one session, through `ply run`.
 - **`agents`** are sub-agent definitions written once. Converting each one into every agent's own format is planned; today `ply` merges and shows them.
 - **`defaults`** are set per agent, because model names and settings differ between agents. Passing them to agents is planned; today `ply status` shows them and where each came from.
 - **`version`** lets the format grow. An older `ply` warns about keys it doesn't know instead of failing, and skips a layer with a newer version with a hint to upgrade.
@@ -103,14 +166,7 @@ A committed manifest is input from whoever wrote the repo, and that could be any
 
 `ply` writes only to places that are **not committed**. It records every file it writes, so `ply clean` can remove exactly those and nothing else.
 
-| Agent | Shared skills | MCP servers | Plugins |
-|---|---|---|---|
-| Claude Code | link in `.claude/skills/` | per session: `ply run claude` passes `--mcp-config` | per session: `--plugin-dir` |
-| Copilot CLI | link in `.claude/skills/` or `.agents/skills/` | per session: `ply run copilot` passes `--additional-mcp-config` | per session: `--plugin-dir` |
-| Codex | link in `.agents/skills/` | per session: `ply run codex` passes `-c mcp_servers.…` | not possible yet |
-| Gemini CLI | link in `.agents/skills/` (trusted folders) | not possible yet | not possible yet |
-
-Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. MCP servers and plugins from every layer reach an agent only when you start it with `ply run`, which passes them for that session. Plugins are fetched into `ply`'s cache, never installed into an agent. The cache is shared by every repo on the machine: `ply cache clean` removes commits unused for 30 days, and a repo whose skills it removed gets them back at its next `ply sync` or `ply run`. [Supported agents](docs/agents.md) has the details, including how to check and undo each change; [decisions](docs/decisions/) explains why.
+Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. MCP servers and plugins from every layer reach an agent only when you start it with `ply run`, which passes them for that session. Plugins are fetched into `ply`'s cache, never installed into an agent. The cache is shared by every repo on the machine: `ply cache clean` removes commits unused for 30 days, and a repo whose skills it removed gets them back at its next `ply sync` or `ply run`. [Supported agents](docs/agents.md) says what each agent gets and how, including how to check and undo each change; [decisions](docs/decisions/) explains why.
 
 ## Commands
 
@@ -152,7 +208,7 @@ Most people start their agent directly, not through `ply run`. Today, `ply sync 
 
 Early. Each tagged version is published on the [releases page](https://github.com/amalpotra/agentply/releases), with checksums and a build attestation you can check with `gh attestation verify <file> --repo amalpotra/agentply`. With Go installed, `go install github.com/amalpotra/agentply/cmd/ply@latest` also works.
 
-**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, `ply run` with MCP servers for Claude Code, Codex and Copilot CLI, plugins from git marketplaces for Claude Code and Copilot CLI, `ply cache clean`, and the GitHub Action.
+**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, `ply run` with MCP servers and plugins from git marketplaces for agents that can take them per session, `ply cache clean`, and the GitHub Action.
 
 **Planned:**
 
