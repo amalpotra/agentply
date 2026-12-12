@@ -2,11 +2,9 @@ package cli
 
 import (
 	"bufio"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -61,15 +59,8 @@ func readTrust() (trustFile, error) {
 	if path == "" {
 		return t, errors.New("can't find your config folder")
 	}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return t, nil
-	}
-	if err != nil {
-		return t, err
-	}
-	if err := json.Unmarshal(data, &t); err != nil {
-		return t, fmt.Errorf("%s: %v", path, err)
+	if err := loadJSON(path, &t); err != nil {
+		return trustFile{Version: 1}, err
 	}
 	return t, nil
 }
@@ -90,15 +81,7 @@ func addTrust(keys ...string) error {
 		}
 	}
 	slices.Sort(t.Sources)
-	data, err := json.MarshalIndent(t, "", "  ")
-	if err != nil {
-		return err
-	}
-	path := trustPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(data, '\n'), 0o600)
+	return saveJSON(trustPath(), t)
 }
 
 // checkTrust makes sure the user trusts a remote layer that a repo extends, asking once on a terminal.

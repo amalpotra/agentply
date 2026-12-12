@@ -43,15 +43,8 @@ type approvedFile struct {
 
 func readApproved(path string) (approval, error) {
 	var f approvedFile
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return approval{}, nil
-	}
-	if err == nil {
-		err = json.Unmarshal(data, &f)
-	}
-	if err != nil {
-		return approval{}, fmt.Errorf("%s: %v", path, err)
+	if err := loadJSON(path, &f); err != nil {
+		return approval{}, err
 	}
 	return f.approval, nil
 }
@@ -59,7 +52,27 @@ func readApproved(path string) (approval, error) {
 func writeApproved(path string, a approval) error {
 	slices.Sort(a.MCP)
 	slices.Sort(a.Plugins)
-	data, err := json.MarshalIndent(approvedFile{Version: 1, approval: a}, "", "  ")
+	return saveJSON(path, approvedFile{Version: 1, approval: a})
+}
+
+// loadJSON reads the JSON file at path into v, leaving v alone when the file doesn't exist.
+func loadJSON(path string, v any) error {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err == nil {
+		err = json.Unmarshal(data, v)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %v", path, err)
+	}
+	return nil
+}
+
+// saveJSON writes v to path as indented JSON that only the user can read, creating its folder.
+func saveJSON(path string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}

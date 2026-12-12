@@ -40,12 +40,11 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 	if len(l.Layers) > 0 {
 		report.Problems = append(report.Problems, manifest.Validate(l.Layers, report.Config)...)
 	}
-	report.NotApproved = pending(report.Config, l.requested, approval{})
+	var approved approval
 	if repo, err := workspace.Locate(filepath.Dir(repoPath)); err == nil {
-		if approved, err := readApproved(repo.Approved); err == nil {
-			report.NotApproved = pending(report.Config, l.requested, approved)
-		}
+		approved, _ = readApproved(repo.Approved)
 	}
+	report.NotApproved = pending(report.Config, l.requested, approved)
 
 	if *explain != "" {
 		printWarnings(stderr, report.Warnings)
