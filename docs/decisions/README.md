@@ -11,3 +11,4 @@ Short records of design choices and why they were made. Each one is a page: cont
 | [0005](0005-fetch-from-git.md) | Fetch skills and layers from git | accepted |
 | [0006](0006-approve-repo-requests.md) | Approve a repo's MCP servers and plugins once per clone | accepted |
 | [0007](0007-plugins-per-session.md) | Plugins reach agents per session through `ply run` | accepted |
+| [0008](0008-releases-and-the-action.md) | Tagged releases, and a GitHub Action in this repo | accepted |

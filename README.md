@@ -132,10 +132,19 @@ Exit codes: `0` OK, `1` drift or invalid, `2` usage error. `status` and `validat
 ## In CI
 
 ```yaml
-- uses: agentply/validate-action@v1
+- uses: actions/checkout@v7
+- uses: amalpotra/agentply@v0
+  with:
+    trust: github:acme/agent-config
 ```
 
-This fails the pull request when `ply.json` is invalid, names an MCP server outside the catalogue, or uses a marketplace that isn't defined.
+This fails the pull request when `ply.json` is invalid, names an MCP server outside the catalogue, or uses a marketplace that isn't defined. Problems and warnings show as annotations on the pull request.
+
+- **`trust`** lists remote layers the repo extends, one per line. CI can't answer the trust prompt.
+- **`token`** fetches private layers, skills and marketplaces. The job's own token only reaches the repo being checked.
+- **`path`** is the `ply.json` to check, and **`version`** picks a `ply` release; by default it's the release the action is pinned to.
+
+CI has no user layer, so anything defined only in someone's own `ply.json` is missing there. The action downloads the release binary and checks it against the release's checksums. See [0008](docs/decisions/0008-releases-and-the-action.md).
 
 ## Staying in sync
 
@@ -143,14 +152,14 @@ Most people start their agent directly, not through `ply run`. For agents with a
 
 ## Status
 
-Early and not released yet.
+Early. Each tagged version is published on the [releases page](https://github.com/amalpotra/agentply/releases), with checksums and a build attestation you can check with `gh attestation verify <file> --repo amalpotra/agentply`. With Go installed, `go install github.com/amalpotra/agentply/cmd/ply@latest` also works.
 
-**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, `ply run` with MCP servers for Claude Code, Codex and Copilot CLI, plugins from git marketplaces for Claude Code and Copilot CLI, and `ply cache clean`.
+**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, `ply run` with MCP servers for Claude Code, Codex and Copilot CLI, plugins from git marketplaces for Claude Code and Copilot CLI, `ply cache clean`, and the GitHub Action.
 
 **Planned:**
 
 - `clean --all`; plugins from npm or zip sources or defined only in `marketplace.json`, and plugin options and secrets.
-- Sub-agent conversion, the drift hook, the GitHub Action.
+- Sub-agent conversion, the drift hook.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 
 ## Non-goals
@@ -166,7 +175,7 @@ Early and not released yet.
 
 ## Building
 
-Written in Go, released as a single binary for macOS, Linux and Windows. Each agent's writer has golden-file tests, and CI runs on all three operating systems.
+Written in Go, released as a single binary for macOS, Linux and Windows, built by GoReleaser when a version tag is pushed. Each agent's writer has golden-file tests, and CI runs on all three operating systems.
 
 ## Licence
 
