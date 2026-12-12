@@ -34,7 +34,7 @@ go install github.com/amalpotra/agentply/cmd/ply@latest
 
 Or download a binary for macOS, Linux or Windows from the [releases page](https://github.com/amalpotra/agentply/releases).
 
-**2. Define your MCP servers once**, in your user layer at `~/.config/ply/ply.json`. Repos can only name servers from this catalogue, never define their own:
+**2. Define your MCP servers once**, in your user layer. `ply init --user` creates it at `~/.config/ply/ply.json`; fill in the catalogue. Repos can only name servers from it, never define their own:
 
 ```json
 {
@@ -45,7 +45,7 @@ Or download a binary for macOS, Linux or Windows from the [releases page](https:
 }
 ```
 
-**3. Say what a repo needs**, in `ply.json` at its root, and commit it so everyone gets the same setup:
+**3. Say what a repo needs.** Run `ply init` at the repo's root to create `ply.json`, fill it in, and commit it so everyone gets the same setup:
 
 ```json
 {
@@ -172,6 +172,7 @@ Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, a
 
 | Command | What it does |
 |---|---|
+| `ply init [path]` | Create a starter `ply.json` at the repo root, or in the folder you name. `--user` creates your user layer instead. Never overwrites a file. |
 | `ply sync` | Link shared skills into this repo and fetch plugins into the cache. `--dry-run` lists what would change; `--check` changes nothing and exits 1 on drift. |
 | `ply status` | Show the merged config and the layer each item came from. `--explain <item>` answers "why do I have this?" |
 | `ply validate [path]` | Check a manifest against the schema, the catalogue and the defined marketplaces. Exits 1 if invalid. |
@@ -212,7 +213,7 @@ Early. Each tagged version is published on the [releases page](https://github.co
 
 **Planned:**
 
-- `ply init` and `ply add skill|mcp|plugin`, so nobody has to write `ply.json` by hand.
+- `ply add skill|mcp|plugin`, so nobody has to edit `ply.json` by hand.
 - `clean --all`; plugins from npm or zip sources or defined only in `marketplace.json`, and plugin options and secrets.
 - Sub-agent conversion, passing `defaults` to agents, the drift hook, and a JSON Schema for editors.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.

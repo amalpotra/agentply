@@ -19,6 +19,7 @@ Usage:
   ply <command> [arguments]
 
 Commands:
+  init      Create this repo's ply.json, or your user layer with --user [path]
   run       Sync, then start an agent with the repo's MCP servers and plugins: ply run <claude|codex|copilot|gemini> [args]
   sync      Link shared skills into this repo and fetch plugins [--dry-run] [--check] [--json] [path]
   clean     Remove everything ply wrote in this repo [--dry-run] [--json] [path]
@@ -41,6 +42,8 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return ExitOK
+	case "init":
+		return runInit(args[1:], stdout, stderr)
 	case "run":
 		return runRun(args[1:], stdout, stderr)
 	case "sync":
