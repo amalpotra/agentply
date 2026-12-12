@@ -10,3 +10,4 @@ Short records of design choices and why they were made. Each one is a page: cont
 | [0004](0004-repo-mcp-only-through-ply-run.md) | The repo's MCP servers reach every agent only through `ply run` | accepted |
 | [0005](0005-fetch-from-git.md) | Fetch skills and layers from git | accepted |
 | [0006](0006-approve-repo-requests.md) | Approve a repo's MCP servers and plugins once per clone | accepted |
+| [0007](0007-plugins-per-session.md) | Plugins reach agents per session through `ply run` | accepted |
