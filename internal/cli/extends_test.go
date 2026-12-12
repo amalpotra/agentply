@@ -80,7 +80,7 @@ func TestExtendsSymlinkIntoRepoIsRefused(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "repo", "org.json"), `{"version":1,"catalogue":{"x":{"url":"u"}}}`)
 	writeFile(t, filepath.Join(dir, "repo", "ply.json"), `{"version":1,"extends":["../link.json"]}`)
 	if err := os.Symlink(filepath.Join(dir, "repo", "org.json"), filepath.Join(dir, "link.json")); err != nil {
-		t.Skip("symlinks unavailable:", err)
+		skipOutsideCI(t, "symlinks unavailable: "+err.Error())
 	}
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"validate", filepath.Join(dir, "repo")}, "test", &stdout, &stderr); code != ExitFail {

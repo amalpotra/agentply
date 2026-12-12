@@ -23,12 +23,12 @@ func git(t *testing.T, dir string, args ...string) string {
 func gitRepo(t *testing.T, plyJSON string, files map[string]string) string {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not installed")
+		skipOutsideCI(t, "git not installed")
 	}
 	dir := t.TempDir()
 	probe := filepath.Join(dir, "probe")
 	if err := os.Symlink(dir, probe); err != nil {
-		t.Skip("symlinks unavailable:", err)
+		skipOutsideCI(t, "symlinks unavailable: "+err.Error())
 	}
 	os.Remove(probe)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
@@ -42,6 +42,15 @@ func gitRepo(t *testing.T, plyJSON string, files map[string]string) string {
 	git(t, repo, "add", ".")
 	git(t, repo, "commit", "-q", "-m", "init")
 	return repo
+}
+
+// skipOutsideCI skips on a developer machine that lacks git or symlinks, but fails in CI so every platform's coverage is real.
+func skipOutsideCI(t *testing.T, reason string) {
+	t.Helper()
+	if os.Getenv("CI") != "" {
+		t.Fatal(reason)
+	}
+	t.Skip(reason)
 }
 
 func ply(t *testing.T, args ...string) (int, string) {
