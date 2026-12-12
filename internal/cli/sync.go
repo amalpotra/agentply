@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"github.com/amalpotra/agentply/internal/plugin"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"github.com/amalpotra/agentply/internal/manifest"
 	"github.com/amalpotra/agentply/internal/source"
@@ -42,6 +45,8 @@ type synced struct {
 	merged    manifest.Result
 	repo      workspace.Repo
 	requested map[string]bool
+	// plugins maps each fetched plugin, as name@marketplace, to its folder in the cache.
+	plugins map[string]string
 }
 
 // syncRepo validates the layers for repoPath and plans the skill sync; with apply it also carries it out, and with online it may fetch skills from git.
@@ -68,6 +73,7 @@ func syncRepo(repoPath string, apply, online bool) synced {
 	changes, problems, warnings := workspace.Plan(s.repo, s.merged.Skills, cache.Fetch)
 	s.Problems = append(s.Problems, problems...)
 	s.Warnings = append(s.Warnings, warnings...)
+	s.fetchPlugins(cache)
 	if len(s.Problems) > 0 || len(changes.Actions) == 0 {
 		return s
 	}
@@ -78,6 +84,27 @@ func syncRepo(repoPath string, apply, online bool) synced {
 		}
 	}
 	return s
+}
+
+// fetchPlugins finds each plugin's folder, using the same rules as git skills when a fetch fails.
+func (s *synced) fetchPlugins(cache *source.Cache) {
+	s.plugins = map[string]string{}
+	for _, it := range s.merged.Plugins {
+		name, mk, _ := strings.Cut(it.Name, "@")
+		dir, err := plugin.Resolve(cache.Fetch, s.merged.Marketplaces[mk].Marketplace.Source, name)
+		listedIn := it.From[0].Path
+		switch {
+		case errors.Is(err, source.ErrUnreachable):
+			s.Warnings = append(s.Warnings, fmt.Sprintf("%s: plugin %q skipped: %v", listedIn, it.Name, err))
+			continue
+		case errors.Is(err, source.ErrUsingCache):
+			s.Warnings = append(s.Warnings, fmt.Sprintf("%s: plugin %q: %v", listedIn, it.Name, err))
+		case err != nil:
+			s.Problems = append(s.Problems, manifest.Problem{Path: listedIn, Message: fmt.Sprintf("plugin %q: %v", it.Name, err)})
+			continue
+		}
+		s.plugins[it.Name] = dir
+	}
 }
 
 func runClean(args []string, stdout, stderr io.Writer) int {

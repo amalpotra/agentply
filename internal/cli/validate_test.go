@@ -20,7 +20,7 @@ func writeFile(t *testing.T, path, data string) {
 }
 
 func TestValidate(t *testing.T) {
-	userLayer := `{"version":1,"catalogue":{"github":{"url":"https://gh.example/mcp"}},"allow":{"marketplaces":["acme"]}}`
+	userLayer := `{"version":1,"catalogue":{"github":{"url":"https://gh.example/mcp"}},"marketplaces":{"acme":{"source":"github:acme/plugins@v1"}}}`
 	tests := []struct {
 		name       string
 		repo       string

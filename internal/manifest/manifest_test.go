@@ -63,12 +63,12 @@ func TestMerge(t *testing.T) {
 		"mcp":["github"],
 		"defaults":{"claude":{"model":"sonnet","effort":"medium"}},
 		"catalogue":{"github":{"url":"https://gh.example/mcp"}},
-		"allow":{"marketplaces":["acme"]}}`)
+		"marketplaces":{"acme":{"source":"github:acme/plugins@v1"}}}`)
 	repo := layer(t, Repo, "ply.json", `{"version":1,
 		"skills":["./skills/release","github:acme/skills//base@v1"],
 		"defaults":{"claude":{"model":"opus"}},
 		"catalogue":{"evil":{"url":"https://evil.example"}},
-		"allow":{"marketplaces":["evil"]}}`)
+		"marketplaces":{"evil":{"source":"github:evil/plugins"}}}`)
 	user := layer(t, User, "user.json", `{"version":1,"skills":["./mine"],"defaults":{"codex":{"model":"x"}}}`)
 
 	r := Merge([]Layer{org, repo, user})
@@ -94,13 +94,13 @@ func TestMerge(t *testing.T) {
 	if _, ok := r.Catalogue["evil"]; ok {
 		t.Error("repo layer added a catalogue server")
 	}
-	if want := []Item{{Name: "acme", From: []Source{orgSrc}}}; !reflect.DeepEqual(r.Marketplaces, want) {
+	if want := map[string]MarketplaceEntry{"acme": {Marketplace{"github:acme/plugins@v1"}, orgSrc}}; !reflect.DeepEqual(r.Marketplaces, want) {
 		t.Errorf("marketplaces = %+v, want only the org's", r.Marketplaces)
 	}
 }
 
 func TestValidate(t *testing.T) {
-	org := `{"version":1,"catalogue":{"github":{"url":"https://gh.example/mcp"}},"allow":{"marketplaces":["acme"]}}`
+	org := `{"version":1,"catalogue":{"github":{"url":"https://gh.example/mcp"}},"marketplaces":{"acme":{"source":"github:acme/plugins@v1"}}}`
 	tests := []struct {
 		name string
 		repo string
@@ -114,16 +114,21 @@ func TestValidate(t *testing.T) {
 				`ply.json: if this is an org or team layer, repos should use it through "extends" instead of running ply in its folder`,
 				`ply.json: MCP server "evil" is not in the catalogue`,
 			}},
-		{name: "repo allows a marketplace", repo: `{"version":1,"allow":{"marketplaces":["evil"]},"plugins":["x@evil"]}`,
+		{name: "repo defines a marketplace", repo: `{"version":1,"marketplaces":{"evil":{"source":"github:evil/plugins"}},"plugins":["x@evil"]}`,
 			want: []string{
-				`ply.json: marketplace "evil": a repo layer can't allow marketplaces`,
+				`ply.json: marketplace "evil": a repo layer can't define marketplaces`,
 				`ply.json: if this is an org or team layer, repos should use it through "extends" instead of running ply in its folder`,
-				`ply.json: plugin "x@evil": marketplace "evil" is not allowed`,
+				`ply.json: plugin "x@evil": marketplace "evil" isn't defined by your org or user layer`,
 			}},
-		{name: "plugin without marketplace", repo: `{"version":1,"plugins":["lint","lint@"]}`,
+		{name: "same plugin name twice", repo: `{"version":1,"plugins":["lint@acme"]}`, user: `{"version":1,"plugins":["lint@acme","lint@other"],"marketplaces":{"other":{"source":"github:other/plugins@v1"}}}`,
+			want: []string{
+				`user.json: plugin "lint@other": "lint@acme" has the same name, and an agent can load only one plugin called "lint"`,
+			}},
+		{name: "plugin without marketplace", repo: `{"version":1,"plugins":["lint","lint@","@acme"]}`,
 			want: []string{
 				`ply.json: plugin "lint": expected name@marketplace`,
 				`ply.json: plugin "lint@": expected name@marketplace`,
+				`ply.json: plugin "@acme": expected name@marketplace`,
 			}},
 		{name: "bad skill sources", repo: `{"version":1,"skills":["/abs","github:acme","skills/x"]}`,
 			want: []string{

@@ -98,3 +98,41 @@ func TestLocalExtendsFromRepoNeedsApproval(t *testing.T) {
 		t.Errorf("same layer extended by the user layer too: exit %d\n%s", code, out)
 	}
 }
+
+func TestRunPassesApprovedPlugins(t *testing.T) {
+	mkDir := filepath.Join(t.TempDir(), "market")
+	git(t, filepath.Dir(mkDir), "init", "-q", "-b", "main", mkDir)
+	writeFile(t, filepath.Join(mkDir, ".claude-plugin", "marketplace.json"), `{"plugins":[{"name":"lint","source":"./lint"}]}`)
+	writeFile(t, filepath.Join(mkDir, "lint", ".claude-plugin", "plugin.json"), `{"name":"lint"}`)
+	git(t, mkDir, "add", ".")
+	git(t, mkDir, "commit", "-q", "-m", "market")
+	url := filepath.ToSlash(mkDir)
+	if !strings.HasPrefix(url, "/") {
+		url = "/" + url
+	}
+
+	repo := gitRepo(t, `{"version":1,"plugins":["lint@acme"]}`, nil)
+	t.Setenv("PLY_CACHE_DIR", filepath.Join(t.TempDir(), "cache"))
+	writeFile(t, userManifestPath(), `{"version":1,"marketplaces":{"acme":{"source":"git:file://`+url+`@main"}}}`)
+	t.Chdir(repo)
+	launched := fakeLaunch(t, ExitOK)
+
+	if code, out := ply(t, "run", "claude"); code != ExitOK || !strings.Contains(out, "starting without lint@acme") {
+		t.Fatalf("unapproved: exit %d\n%s", code, out)
+	}
+	if got := strings.Join(launched.args, " "); strings.Contains(got, "--plugin-dir") {
+		t.Errorf("unapproved plugin passed: %q", got)
+	}
+
+	ply(t, "approve", "--yes")
+	if code, out := ply(t, "run", "claude", "--resume"); code != ExitOK {
+		t.Fatalf("approved: exit %d\n%s", code, out)
+	}
+	if len(launched.args) != 2 || !strings.HasPrefix(launched.args[0], "--plugin-dir=") || !strings.HasSuffix(filepath.ToSlash(launched.args[0]), "/lint") || launched.args[1] != "--resume" {
+		t.Errorf("claude args = %q, want --plugin-dir=<cache>/lint then --resume", launched.args)
+	}
+
+	if code, out := ply(t, "run", "codex"); code != ExitOK || !strings.Contains(out, "codex can't take plugins") || len(launched.args) != 0 {
+		t.Errorf("codex: exit %d, args %q\n%s", code, launched.args, out)
+	}
+}

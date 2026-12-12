@@ -30,15 +30,15 @@ const (
 
 // Manifest is one ply.json file.
 type Manifest struct {
-	Version   int                          `json:"version"`
-	Extends   []string                     `json:"extends,omitempty"`
-	Skills    []string                     `json:"skills,omitempty"`
-	MCP       []string                     `json:"mcp,omitempty"`
-	Plugins   []string                     `json:"plugins,omitempty"`
-	Agents    []string                     `json:"agents,omitempty"`
-	Defaults  map[string]map[string]string `json:"defaults,omitempty"`
-	Catalogue map[string]Server            `json:"catalogue,omitempty"`
-	Allow     Allow                        `json:"allow,omitempty"`
+	Version      int                          `json:"version"`
+	Extends      []string                     `json:"extends,omitempty"`
+	Skills       []string                     `json:"skills,omitempty"`
+	MCP          []string                     `json:"mcp,omitempty"`
+	Plugins      []string                     `json:"plugins,omitempty"`
+	Agents       []string                     `json:"agents,omitempty"`
+	Defaults     map[string]map[string]string `json:"defaults,omitempty"`
+	Catalogue    map[string]Server            `json:"catalogue,omitempty"`
+	Marketplaces map[string]Marketplace       `json:"marketplaces,omitempty"`
 }
 
 // Server is an MCP server defined in the catalogue.
@@ -47,9 +47,9 @@ type Server struct {
 	Auth string `json:"auth,omitempty"`
 }
 
-// Allow lists what repo layers may ask for beyond the catalogue.
-type Allow struct {
-	Marketplaces []string `json:"marketplaces,omitempty"`
+// Marketplace is a plugin marketplace defined by an org or user layer; a defined marketplace is allowed. See docs/decisions/0007.
+type Marketplace struct {
+	Source string `json:"source"`
 }
 
 // Layer is a manifest together with where it came from.
@@ -61,7 +61,7 @@ type Layer struct {
 
 var knownKeys = map[string]bool{
 	"$schema": true, "version": true, "extends": true, "skills": true, "mcp": true,
-	"plugins": true, "agents": true, "defaults": true, "catalogue": true, "allow": true,
+	"plugins": true, "agents": true, "defaults": true, "catalogue": true, "marketplaces": true,
 }
 
 // Load reads one layer; unknown keys come back as warnings, not errors.

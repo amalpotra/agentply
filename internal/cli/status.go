@@ -120,7 +120,7 @@ func explainItem(r manifest.Result, name string) []string {
 		kind  string
 		items []manifest.Item
 	}{
-		{"skill", r.Skills}, {"mcp", r.MCP}, {"plugin", r.Plugins}, {"agent", r.Agents}, {"marketplace", r.Marketplaces},
+		{"skill", r.Skills}, {"mcp", r.MCP}, {"plugin", r.Plugins}, {"agent", r.Agents},
 	}
 	for _, l := range lists {
 		for _, it := range l.items {
@@ -134,6 +134,9 @@ func explainItem(r manifest.Result, name string) []string {
 	}
 	if e, ok := r.Catalogue[name]; ok {
 		lines = append(lines, fmt.Sprintf("catalogue %s: defined in %s layer %s", name, e.From.Kind, e.From.Path))
+	}
+	if e, ok := r.Marketplaces[name]; ok {
+		lines = append(lines, fmt.Sprintf("marketplace %s: defined in %s layer %s", name, e.From.Kind, e.From.Path))
 	}
 	if v, ok := lookupDefault(r.Defaults, name); ok {
 		lines = append(lines, fmt.Sprintf("default %s = %s: set by %s layer %s", name, v.Value, v.From.Kind, v.From.Path))

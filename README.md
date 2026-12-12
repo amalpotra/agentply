@@ -71,7 +71,7 @@ Layers merge from top to bottom with two rules:
 - **`extends`** names the org and team layers above this one, as git sources or local paths such as `../agent-config/teams/payments`. A local path must point outside the repo, so a repo can't grant itself a catalogue. The user layer can use `extends` too.
 - **`skills`** are local folders or git sources. Pin a git source with `@ref` to control when changes reach you; leave it unpinned to track the default branch.
 - **`mcp`** names servers from the **catalogue** (see Trust). A repo can't define a server inline.
-- **`plugins`** are marketplace plugins, for agents that support them.
+- **`plugins`** are `name@marketplace` plugins from a marketplace your org or user layer defines. They reach Claude Code and Copilot CLI through `ply run`.
 - **`agents`** are sub-agent definitions written once. `ply` converts each one into every agent's own format.
 - **`defaults`** are set per agent, because model names and settings differ between agents.
 - **`version`** lets the format grow. An older `ply` warns about keys it doesn't know instead of failing, and skips a layer with a newer version with a hint to upgrade.
@@ -83,7 +83,7 @@ The JSON Schema gives editors autocomplete and typo checks, and holds the key de
 A committed manifest is input from whoever wrote the repo, and that could be anyone with a fork. So:
 
 1. **MCP servers come from a catalogue**, never from a repo. The org or user layer defines each server once (URL, transport, auth), and repos refer to it by name only.
-2. **Plugins come only from allowlisted marketplaces**, which the org or user layer defines.
+2. **Plugins come only from marketplaces the org or user layer defines**, each with a git source.
 3. **A remote layer a repo extends needs your OK**, once per source, because it can add catalogue servers and marketplaces. Without a terminal, such as in CI, run `ply trust <source>` first. Layers your own user layer extends are trusted.
 4. **`ply` asks once per clone** before an agent gets the MCP servers or plugins the repo asks for, and again only when it asks for more. See [0006](docs/decisions/0006-approve-repo-requests.md).
 
@@ -93,7 +93,7 @@ A committed manifest is input from whoever wrote the repo, and that could be any
     "github": { "url": "https://api.githubcopilot.com/mcp/", "auth": "oauth" },
     "sentry": { "url": "https://mcp.sentry.dev/mcp", "auth": "oauth" }
   },
-  "allow": { "marketplaces": ["acme-marketplace"] }
+  "marketplaces": { "acme-marketplace": { "source": "github:acme/agent-plugins@v2" } }
 }
 ```
 
@@ -103,14 +103,14 @@ A committed manifest is input from whoever wrote the repo, and that could be any
 
 `ply` writes only to places that are **not committed**. It records every file it writes, so `ply clean` can remove exactly those and nothing else.
 
-| Agent | Shared skills | MCP servers |
-|---|---|---|
-| Claude Code | link in `.claude/skills/` | per session: `ply run claude` passes `--mcp-config` |
-| Copilot CLI | link in `.claude/skills/` or `.agents/skills/` | per session: `ply run copilot` passes `--additional-mcp-config` |
-| Codex | link in `.agents/skills/` | per session: `ply run codex` passes `-c mcp_servers.…` |
-| Gemini CLI | link in `.agents/skills/` (trusted folders) | not possible yet |
+| Agent | Shared skills | MCP servers | Plugins |
+|---|---|---|---|
+| Claude Code | link in `.claude/skills/` | per session: `ply run claude` passes `--mcp-config` | per session: `--plugin-dir` |
+| Copilot CLI | link in `.claude/skills/` or `.agents/skills/` | per session: `ply run copilot` passes `--additional-mcp-config` | per session: `--plugin-dir` |
+| Codex | link in `.agents/skills/` | per session: `ply run codex` passes `-c mcp_servers.…` | not possible yet |
+| Gemini CLI | link in `.agents/skills/` (trusted folders) | not possible yet | not possible yet |
 
-Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. MCP servers from every layer reach an agent only when you start it with `ply run`, which passes them for that session. [Supported agents](docs/agents.md) has the details, including how to check and undo each change; [decisions](docs/decisions/) explains why.
+Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. MCP servers and plugins from every layer reach an agent only when you start it with `ply run`, which passes them for that session. Plugins are fetched into `ply`'s cache, never installed into an agent. [Supported agents](docs/agents.md) has the details, including how to check and undo each change; [decisions](docs/decisions/) explains why.
 
 ## Commands
 
@@ -120,7 +120,7 @@ Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, a
 | `ply sync` | Merge the layers and write them into every installed agent. `--dry-run` prints a diff; `--check` writes nothing and exits 1 on drift. |
 | `ply status` | Show the merged config and the layer each item came from. `--explain <item>` answers "why do I have this?" |
 | `ply add skill\|mcp\|plugin <name>` | Add to your user layer. `--repo` edits `ply.json` for you to commit. |
-| `ply validate [path]` | Check a manifest against the schema, the catalogue and the allowlist. Exits 1 if invalid. |
+| `ply validate [path]` | Check a manifest against the schema, the catalogue and the defined marketplaces. Exits 1 if invalid. |
 | `ply run <agent> [args]` | Sync if needed, then start the agent with your arguments. |
 | `ply approve [path]` | Approve the MCP servers and plugins this repo asks for. `--yes` skips the question. |
 | `ply trust <source>` | Trust a remote layer that repos extend, so CI isn't asked. |
@@ -134,7 +134,7 @@ Exit codes: `0` OK, `1` drift or invalid, `2` usage error. `status` and `validat
 - uses: agentply/validate-action@v1
 ```
 
-This fails the pull request when `ply.json` is invalid, names an MCP server outside the catalogue, or uses a marketplace that isn't allowed.
+This fails the pull request when `ply.json` is invalid, names an MCP server outside the catalogue, or uses a marketplace that isn't defined.
 
 ## Staying in sync
 
@@ -144,11 +144,11 @@ Most people start their agent directly, not through `ply run`. For agents with a
 
 Early and not released yet.
 
-**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, and `ply run` with MCP servers for Claude Code, Codex and Copilot CLI.
+**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, `ply run` with MCP servers for Claude Code, Codex and Copilot CLI, and plugins from git marketplaces for Claude Code and Copilot CLI.
 
 **Planned:**
 
-- Plugins; `clean --all`.
+- `clean --all`; plugins from npm or zip sources, and plugin options and secrets.
 - Sub-agent conversion, the drift hook, the GitHub Action.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 

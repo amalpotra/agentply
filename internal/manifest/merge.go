@@ -20,6 +20,12 @@ type Value struct {
 	From  Source `json:"from"`
 }
 
+// MarketplaceEntry is a marketplace and the layer that defined it first.
+type MarketplaceEntry struct {
+	Marketplace Marketplace `json:"marketplace"`
+	From        Source      `json:"from"`
+}
+
 // Entry is a catalogue server and the layer that defined it first.
 type Entry struct {
 	Server Server `json:"server"`
@@ -32,14 +38,14 @@ type Result struct {
 	MCP          []Item                      `json:"mcp"`
 	Plugins      []Item                      `json:"plugins"`
 	Agents       []Item                      `json:"agents"`
-	Marketplaces []Item                      `json:"marketplaces"`
+	Marketplaces map[string]MarketplaceEntry `json:"marketplaces"`
 	Defaults     map[string]map[string]Value `json:"defaults"`
 	Catalogue    map[string]Entry            `json:"catalogue"`
 }
 
-// Merge combines layers in order: lists only grow, single values take the last layer's value, and the first definition of a catalogue server wins; repo and local layers never add to the catalogue or the allowed marketplaces.
+// Merge combines layers in order: lists only grow, single values take the last layer's value, and the first definition of a catalogue server or marketplace wins; repo and local layers never add to either.
 func Merge(layers []Layer) Result {
-	r := Result{Defaults: map[string]map[string]Value{}, Catalogue: map[string]Entry{}}
+	r := Result{Defaults: map[string]map[string]Value{}, Catalogue: map[string]Entry{}, Marketplaces: map[string]MarketplaceEntry{}}
 	for _, l := range layers {
 		src := Source{Kind: l.Kind, Path: l.Path}
 		m := l.Manifest
@@ -58,7 +64,11 @@ func Merge(layers []Layer) Result {
 		if repoSide(l.Kind) {
 			continue
 		}
-		r.Marketplaces = addItems(r.Marketplaces, m.Allow.Marketplaces, src)
+		for name, mk := range m.Marketplaces {
+			if _, ok := r.Marketplaces[name]; !ok {
+				r.Marketplaces[name] = MarketplaceEntry{Marketplace: mk, From: src}
+			}
+		}
 		for name, s := range m.Catalogue {
 			if _, ok := r.Catalogue[name]; !ok {
 				r.Catalogue[name] = Entry{Server: s, From: src}

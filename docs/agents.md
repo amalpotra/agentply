@@ -2,7 +2,7 @@
 
 This page says exactly what `ply` writes for each agent, where, and how to undo it. `ply` never edits a committed file. Everything it writes per repo is kept out of git with your repo's exclude file, and recorded so `ply clean` can remove it.
 
-Shared skills, from local folders or git, work for all four agents today, because each one reads the linked folders. MCP servers work through `ply run` for Claude Code, Codex and Copilot CLI. Plugins are planned.
+Shared skills, from local folders or git, work for all four agents today, because each one reads the linked folders. MCP servers work through `ply run` for Claude Code, Codex and Copilot CLI. Plugins work through `ply run` for Claude Code and Copilot CLI.
 
 ## What `ply` writes
 
@@ -38,10 +38,15 @@ Servers that only the repo's `ply.json` lists need your approval once per clone 
 
 ### Plugins
 
-| Agent | How |
+Plugins are fetched from the marketplace's git source into `ply`'s cache by `ply sync`, and passed to the agent for one session by `ply run` ([0007](decisions/0007-plugins-per-session.md)):
+
+| Agent | How `ply run` passes them |
 |---|---|
-| Claude Code | `claude plugin install --scope local` for the repo layer, `--scope user` for the user layer |
-| Others | not yet supported |
+| Claude Code | `--plugin-dir=<folder>` for each plugin |
+| Copilot CLI | `--plugin-dir=<folder>` for each plugin |
+| Codex, Gemini CLI | not possible yet; they start without them, with a warning |
+
+Nothing is installed into an agent, so `claude plugin list` and `copilot plugin list` show them only during a `ply run` session (Copilot lists them under "External Plugins"). Plugins only the repo asks for need approval, like MCP servers. Plugin sources from npm, zip URLs or commands aren't supported yet, and `ply` doesn't set plugin options or secrets.
 
 ## Trust prompts
 

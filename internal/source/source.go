@@ -109,6 +109,9 @@ func DefaultDir() (string, error) {
 
 var hexCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
+// IsCommit reports whether ref is a full commit hash.
+func IsCommit(ref string) bool { return hexCommit.MatchString(ref) }
+
 // Fetch returns the local folder holding src at its ref, fetching it if the cache allows. When a refresh fails for any reason but the cache can still serve the ref, it returns that folder together with an error wrapping ErrUsingCache.
 func (c *Cache) Fetch(src Source) (string, error) {
 	if c.Dir == "" {

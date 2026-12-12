@@ -16,7 +16,7 @@ type Problem struct {
 
 func (p Problem) String() string { return p.Path + ": " + p.Message }
 
-// Validate checks the trust rules: repo-side layers may not define servers or marketplaces, MCP servers must come from the catalogue, and plugins from allowed marketplaces.
+// Validate checks the trust rules: repo-side layers may not define servers or marketplaces, MCP servers must come from the catalogue, and plugins from defined marketplaces.
 func Validate(layers []Layer, r Result) []Problem {
 	var problems []Problem
 	add := func(path, format string, args ...any) {
@@ -27,10 +27,10 @@ func Validate(layers []Layer, r Result) []Problem {
 			for _, name := range slices.Sorted(maps.Keys(l.Manifest.Catalogue)) {
 				add(l.Path, "catalogue server %q: a %s layer can't define MCP servers, only name them in \"mcp\"", name, l.Kind)
 			}
-			for _, mk := range l.Manifest.Allow.Marketplaces {
-				add(l.Path, "marketplace %q: a %s layer can't allow marketplaces", mk, l.Kind)
+			for _, name := range slices.Sorted(maps.Keys(l.Manifest.Marketplaces)) {
+				add(l.Path, "marketplace %q: a %s layer can't define marketplaces", name, l.Kind)
 			}
-			if l.Kind == Repo && (len(l.Manifest.Catalogue) > 0 || len(l.Manifest.Allow.Marketplaces) > 0) {
+			if l.Kind == Repo && (len(l.Manifest.Catalogue) > 0 || len(l.Manifest.Marketplaces) > 0) {
 				add(l.Path, "if this is an org or team layer, repos should use it through \"extends\" instead of running ply in its folder")
 			}
 			continue
@@ -44,23 +44,39 @@ func Validate(layers []Layer, r Result) []Problem {
 				add(l.Path, "catalogue server %q is already defined differently in %s", name, first.From.Path)
 			}
 		}
-	}
-	allowed := map[string]bool{}
-	for _, it := range r.Marketplaces {
-		allowed[it.Name] = true
+		for _, name := range slices.Sorted(maps.Keys(l.Manifest.Marketplaces)) {
+			mk := l.Manifest.Marketplaces[name]
+			if !validServerName(name) {
+				add(l.Path, "marketplace %q: use only letters, digits, - and _", name)
+			}
+			if _, err := source.Parse(mk.Source); err != nil {
+				add(l.Path, "marketplace %q: source: expected a github: or git: source", name)
+			}
+			first := r.Marketplaces[name]
+			if first.From.Path != l.Path && first.Marketplace != mk {
+				add(l.Path, "marketplace %q is already defined differently in %s", name, first.From.Path)
+			}
+		}
 	}
 	for _, it := range r.MCP {
 		if _, ok := r.Catalogue[it.Name]; !ok {
 			add(firstPath(it), "MCP server %q is not in the catalogue", it.Name)
 		}
 	}
+	byName := map[string]string{}
 	for _, it := range r.Plugins {
-		_, mk, ok := strings.Cut(it.Name, "@")
+		name, mk, ok := strings.Cut(it.Name, "@")
 		switch {
-		case !ok || mk == "":
+		case !ok || name == "" || mk == "":
 			add(firstPath(it), "plugin %q: expected name@marketplace", it.Name)
-		case !allowed[mk]:
-			add(firstPath(it), "plugin %q: marketplace %q is not allowed", it.Name, mk)
+		default:
+			if other, dup := byName[name]; dup {
+				add(firstPath(it), "plugin %q: %q has the same name, and an agent can load only one plugin called %q", it.Name, other, name)
+			}
+			byName[name] = it.Name
+			if _, defined := r.Marketplaces[mk]; !defined {
+				add(firstPath(it), "plugin %q: marketplace %q isn't defined by your org or user layer", it.Name, mk)
+			}
 		}
 	}
 	for _, it := range r.Skills {

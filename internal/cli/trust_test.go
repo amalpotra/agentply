@@ -144,3 +144,12 @@ func TestUnpinnedSkipsFetchedLayers(t *testing.T) {
 		t.Errorf("want a warning for the user layer's extends only: exit %d\n%s", code, out)
 	}
 }
+
+func TestUnpinnedMarketplace(t *testing.T) {
+	repo := gitRepo(t, `{"version":1}`, nil)
+	writeFile(t, userManifestPath(), `{"version":1,"marketplaces":{"acme":{"source":"github:acme/plugins"},"pinned":{"source":"github:acme/more@v1"}}}`)
+	code, out := ply(t, "validate", repo)
+	if code != ExitOK || !strings.Contains(out, `"github:acme/plugins" isn't pinned`) || strings.Contains(out, "acme/more") {
+		t.Errorf("want a warning for the unpinned marketplace only: exit %d\n%s", code, out)
+	}
+}

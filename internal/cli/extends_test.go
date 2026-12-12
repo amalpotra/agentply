@@ -9,7 +9,7 @@ import (
 )
 
 func TestExtends(t *testing.T) {
-	const org = `{"version":1,"catalogue":{"github":{"url":"https://gh.example/mcp"}},"allow":{"marketplaces":["acme"]},"defaults":{"claude":{"model":"sonnet"}}}`
+	const org = `{"version":1,"catalogue":{"github":{"url":"https://gh.example/mcp"}},"marketplaces":{"acme":{"source":"github:acme/plugins@v1"}},"defaults":{"claude":{"model":"sonnet"}}}`
 	tests := []struct {
 		name     string
 		files    map[string]string

@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 
 	"github.com/amalpotra/agentply/internal/manifest"
@@ -65,6 +66,9 @@ func (r *loaded) unpinned() []string {
 			continue
 		}
 		sources := l.Manifest.Skills
+		for _, name := range slices.Sorted(maps.Keys(l.Manifest.Marketplaces)) {
+			sources = append(sources, l.Manifest.Marketplaces[name].Source)
+		}
 		if l.Kind != manifest.Local {
 			sources = slices.Concat(l.Manifest.Extends, sources)
 		}

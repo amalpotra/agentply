@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -72,7 +73,18 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		return ExitFail
 	}
 
-	servers = approvedServers(report.repo, report.merged, report.requested, servers, stderr)
+	notApproved := unapproved(report.repo, report.merged, report.requested, stderr)
+	servers = slices.DeleteFunc(servers, func(s namedServer) bool { return slices.Contains(notApproved.MCP, s.Name) })
+	var pluginArgs []string
+	for _, name := range slices.Sorted(maps.Keys(report.plugins)) {
+		if !slices.Contains(notApproved.Plugins, name) {
+			pluginArgs = append(pluginArgs, "--plugin-dir="+report.plugins[name])
+		}
+	}
+	if (agent == "codex" || agent == "gemini") && len(pluginArgs) > 0 {
+		fmt.Fprintf(stderr, "warning: %s can't take plugins for one session, so this session won't have the repo's plugins\n", agent)
+		pluginArgs = nil
+	}
 	if agent == "gemini" && len(servers) > 0 {
 		fmt.Fprintln(stderr, "warning: Gemini CLI can't take MCP servers for one session, so this session won't have the repo's servers")
 		servers = nil
@@ -82,29 +94,27 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "ply run: %v\n", err)
 		return ExitFail
 	}
-	return launch(agent, append(mcpArgs, agentArgs...), stdout, stderr)
+	return launch(agent, slices.Concat(mcpArgs, pluginArgs, agentArgs), stdout, stderr)
 }
 
-// approvedServers asks about servers only the repo lists and hasn't had approved, and leaves out the ones that stay unapproved.
-func approvedServers(repo workspace.Repo, merged manifest.Result, requested map[string]bool, servers []namedServer, stderr io.Writer) []namedServer {
+// unapproved asks about MCP servers and plugins the repo asks for that aren't approved yet, and returns the ones that stay unapproved.
+func unapproved(repo workspace.Repo, merged manifest.Result, requested map[string]bool, stderr io.Writer) approval {
 	approved, err := readApproved(repo.Approved)
 	if err != nil {
 		fmt.Fprintf(stderr, "warning: %v; asking again\n", short(err.Error()))
 	}
 	p := pending(merged, requested, approved)
 	if p.empty() {
-		return servers
+		return p
 	}
 	if yes, asked := confirm(approvalQuestion(p)); yes && asked {
 		if err := approve(repo, p); err != nil {
 			fmt.Fprintf(stderr, "warning: approval not saved: %v\n", err)
 		}
-		return servers
+		return approval{}
 	}
-	if len(p.MCP) > 0 {
-		fmt.Fprintf(stderr, "warning: starting without %s, which this repo asks for but you haven't approved; run ply approve\n", strings.Join(p.MCP, ", "))
-	}
-	return slices.DeleteFunc(servers, func(s namedServer) bool { return slices.Contains(p.MCP, s.Name) })
+	fmt.Fprintf(stderr, "warning: starting without %s, which this repo asks for but you haven't approved; run ply approve\n", strings.Join(slices.Concat(p.MCP, p.Plugins), ", "))
+	return p
 }
 
 // mcpArgs returns the flags that give one session the repo's MCP servers; see docs/decisions/0004.
