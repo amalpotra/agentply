@@ -1,6 +1,6 @@
 # 0008: Tagged releases, and a GitHub Action in this repo
 
-**Status:** accepted, December 2026
+**Status:** accepted, December 2026. The repo went public the same month, so the private-repo limits below no longer apply.
 
 ## Context
 
@@ -62,5 +62,4 @@ Releases and the Action work only for the owner's own repos: downloading a priva
 
 ## Open
 
-- When to make the repo public.
 - Whether to also sign `checksums.txt` with cosign, which GoReleaser supports, as well as attesting the build.

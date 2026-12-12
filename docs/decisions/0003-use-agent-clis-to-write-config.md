@@ -1,6 +1,6 @@
 # 0003: Write agent config through each agent's own CLI
 
-**Status:** accepted, December 2026
+**Status:** replaced by [0004](0004-repo-mcp-only-through-ply-run.md) and [0007](0007-plugins-per-session.md), December 2026. `ply` now passes servers and plugins per session instead of writing them through each agent's CLI.
 
 ## Context
 

@@ -74,11 +74,11 @@ On top of these, `ply` asks before following a remote layer that a repo's `ply.j
 
 ```console
 $ ply clean          # this repo
-$ ply clean --all    # every repo, then the user layer
+$ ply cache clean    # cached commits no repo has used for 30 days; --all for every one
 ```
 
-`ply clean` removes only what `ply` recorded writing, including its lines in the exclude file.
+`ply clean` removes only what `ply` recorded writing, including its lines in the exclude file. Removing it from every repo at once, `ply clean --all`, is planned.
 
 ---
 
-Agent behaviour changes between releases. Once the code exists, CI will check each agent's current release with the listing commands above.
+Agent behaviour changes between releases. CI doesn't check the agents themselves yet; the listing commands above are how to check by hand.

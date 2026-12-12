@@ -1,22 +1,23 @@
 # agentply
 
-> **Status: design.** This README describes the tool before it exists. Nothing here is implemented yet. Issues and comments on the design are welcome.
+> **Status: early.** Skills, MCP servers, plugins, trust, approval and CI validation work today; [Status](#status) lists what's planned. Issues and comments are welcome.
 >
 > The project is `agentply`; the command is `ply`.
 
 **One config for every coding agent your team uses, in layers.**
 
-`ply` reads layered config files from your org, team, repo and machine. It merges them and writes the result into each coding agent's own config: skills, MCP servers, plugins, sub-agents and defaults. You declare things once and every agent gets them. Nobody has to keep three copies in step.
+`ply` reads layered config files from your org, team, repo and machine, merges them, and gives the result to each coding agent: skills, MCP servers and plugins today, with sub-agents and defaults planned. You declare things once and every agent gets them. Nobody has to keep three copies in step.
 
 ```console
-$ ply sync
-org      github:acme/agent-config@v3   4 skills, 3 MCP servers
-team     github:acme/agent-config//teams/payments
-repo     ./ply.json                    +2 skills, +1 MCP server
-user     ~/.config/ply/ply.json        +1 skill
-
-claude   6 skills, 4 MCP servers   updated
-codex    6 skills, 4 MCP servers   up to date
+$ ply status
+skills
+  github:acme/skills//frontend-baseline@v1.4.0  org
+  ./skills/release-notes                        repo
+mcp
+  github  org
+  sentry  repo  not approved
+plugins
+  lint@acme-marketplace  org
 ```
 
 ## Why
@@ -51,7 +52,6 @@ Layers merge from top to bottom with two rules:
 
 ```json
 {
-  "$schema": "https://agentply.dev/schema/v1.json",
   "version": 1,
   "extends": ["github:acme/agent-config@v3", "github:acme/agent-config//teams/payments@v3"],
   "skills": [
@@ -72,17 +72,17 @@ Layers merge from top to bottom with two rules:
 - **`skills`** are local folders or git sources. Pin a git source with `@ref` to control when changes reach you; leave it unpinned to track the default branch.
 - **`mcp`** names servers from the **catalogue** (see Trust). A repo can't define a server inline.
 - **`plugins`** are `name@marketplace` plugins from a marketplace your org or user layer defines. They reach Claude Code and Copilot CLI through `ply run`.
-- **`agents`** are sub-agent definitions written once. `ply` converts each one into every agent's own format.
-- **`defaults`** are set per agent, because model names and settings differ between agents.
+- **`agents`** are sub-agent definitions written once. Converting each one into every agent's own format is planned; today `ply` merges and shows them.
+- **`defaults`** are set per agent, because model names and settings differ between agents. Passing them to agents is planned; today `ply status` shows them and where each came from.
 - **`version`** lets the format grow. An older `ply` warns about keys it doesn't know instead of failing, and skips a layer with a newer version with a hint to upgrade.
 
-The JSON Schema gives editors autocomplete and typo checks, and holds the key descriptions that JSON can't carry as comments.
+`ply` warns about misspelled keys and suggests the likely one, such as `skils` for `skills`.
 
 ### Trust
 
 A committed manifest is input from whoever wrote the repo, and that could be anyone with a fork. So:
 
-1. **MCP servers come from a catalogue**, never from a repo. The org or user layer defines each server once (URL, transport, auth), and repos refer to it by name only.
+1. **MCP servers come from a catalogue**, never from a repo. The org or user layer defines each server once (URL and auth), and repos refer to it by name only.
 2. **Plugins come only from marketplaces the org or user layer defines**, each with a git source.
 3. **A remote layer a repo extends needs your OK**, once per source, because it can add catalogue servers and marketplaces. Without a terminal, such as in CI, run `ply trust <source>` first. Layers your own user layer extends are trusted.
 4. **`ply` asks once per clone** before an agent gets the MCP servers or plugins the repo asks for, and again only when it asks for more. See [0006](docs/decisions/0006-approve-repo-requests.md).
@@ -97,7 +97,7 @@ A committed manifest is input from whoever wrote the repo, and that could be any
 }
 ```
 
-`ply` never stores secrets. A server that needs a token is registered without one, and `ply` prints the command for you to add it yourself.
+`ply` never stores secrets. Servers are passed without credentials, and signing in stays with each agent.
 
 ### Where it writes
 
@@ -116,18 +116,16 @@ Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, a
 
 | Command | What it does |
 |---|---|
-| `ply init` | Create a `ply.json` in this repo, or a user layer. |
-| `ply sync` | Merge the layers and write them into every installed agent. `--dry-run` prints a diff; `--check` writes nothing and exits 1 on drift. |
+| `ply sync` | Link shared skills into this repo and fetch plugins into the cache. `--dry-run` lists what would change; `--check` changes nothing and exits 1 on drift. |
 | `ply status` | Show the merged config and the layer each item came from. `--explain <item>` answers "why do I have this?" |
-| `ply add skill\|mcp\|plugin <name>` | Add to your user layer. `--repo` edits `ply.json` for you to commit. |
 | `ply validate [path]` | Check a manifest against the schema, the catalogue and the defined marketplaces. Exits 1 if invalid. |
-| `ply run <agent> [args]` | Sync if needed, then start the agent with your arguments. |
+| `ply run <agent> [args]` | Sync, then start the agent with the repo's MCP servers and plugins, and your arguments. |
 | `ply approve [path]` | Approve the MCP servers and plugins this repo asks for. `--yes` skips the question. |
 | `ply trust <source>` | Trust a remote layer that repos extend, so CI isn't asked. |
 | `ply cache clean` | Remove cached commits no repo has used for 30 days. `--all` empties the cache; `--dry-run` only lists. |
-| `ply clean` | Remove everything `ply` wrote in this repo. `--all` does it everywhere. |
+| `ply clean` | Remove everything `ply` wrote in this repo. `--dry-run` only lists. |
 
-Exit codes: `0` OK, `1` drift or invalid, `2` usage error. `status` and `validate` take `--json`.
+Exit codes: `0` OK, `1` drift or invalid, `2` usage error. `status`, `validate`, `sync` and `clean` take `--json`.
 
 ## In CI
 
@@ -148,7 +146,7 @@ CI has no user layer, so anything defined only in someone's own `ply.json` is mi
 
 ## Staying in sync
 
-Most people start their agent directly, not through `ply run`. For agents with a session-start hook, `ply` can install one that runs `ply sync --check` and prints one line when the repo has drifted. It never blocks your session and never uses the network.
+Most people start their agent directly, not through `ply run`. Today, `ply sync --check` tells you when a repo has drifted. Planned: for agents with a session-start hook, `ply` installs one that runs that check and prints one line when the repo has drifted. It won't block your session or use the network.
 
 ## Status
 
@@ -158,8 +156,9 @@ Early. Each tagged version is published on the [releases page](https://github.co
 
 **Planned:**
 
+- `ply init` and `ply add skill|mcp|plugin`, so nobody has to write `ply.json` by hand.
 - `clean --all`; plugins from npm or zip sources or defined only in `marketplace.json`, and plugin options and secrets.
-- Sub-agent conversion, the drift hook.
+- Sub-agent conversion, passing `defaults` to agents, the drift hook, and a JSON Schema for editors.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 
 ## Non-goals
@@ -175,7 +174,7 @@ Early. Each tagged version is published on the [releases page](https://github.co
 
 ## Building
 
-Written in Go, released as a single binary for macOS, Linux and Windows, built by GoReleaser when a version tag is pushed. Each agent's writer has golden-file tests, and CI runs on all three operating systems.
+Written in Go, released as a single binary for macOS, Linux and Windows, built by GoReleaser when a version tag is pushed. CI runs the tests on all three operating systems.
 
 ## Licence
 
