@@ -88,6 +88,7 @@ var ErrUsingCache = errors.New("using the cached copy")
 
 // Cache fetches sources into a folder on disk.
 type Cache struct {
+	// Dir is the cache folder; when empty, Fetch fills it in from DefaultDir.
 	Dir string
 	// Online allows network access; without it only what's already cached is used.
 	Online  bool
@@ -110,6 +111,13 @@ var hexCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // Fetch returns the local folder holding src at its ref, fetching it if the cache allows. When a refresh fails but the cache can still serve the ref, it returns that folder together with an error wrapping ErrUsingCache.
 func (c *Cache) Fetch(src Source) (string, error) {
+	if c.Dir == "" {
+		dir, err := DefaultDir()
+		if err != nil {
+			return "", err
+		}
+		c.Dir = dir
+	}
 	key := repoKey(src.URL)
 	bare := filepath.Join(c.Dir, "repos", key+".git")
 	if _, err := os.Stat(bare); err != nil {

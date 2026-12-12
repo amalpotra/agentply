@@ -60,7 +60,9 @@ Remote `extends` is what can grant a repo a catalogue and allowed marketplaces, 
   Trust github:acme/agent-config? [y/N]
   ```
 
-- Trust is kept per source, without the ref, in `~/.config/ply/trust.json`. Trusting `github:acme/agent-config` covers every repo that extends it, at any version.
+- Trust is kept per git repo, without the folder or ref, in `~/.config/ply/trust.json`. Trusting `github:acme/agent-config` covers every repo that extends it, any folder in it, at any version.
+- Trusting a layer also trusts what it extends: only the repo's own `extends` are checked.
+- A repo's local `extends` can't point into `ply`'s cache, so a skill fetched without trust can't be used as a layer.
 - Without a terminal (CI, scripts), an untrusted source is a problem, not a prompt. `ply trust <source>` records trust ahead of time, so a CI job runs `ply trust github:acme/agent-config` before `ply validate`.
 - Local `extends` paths stay trusted as they are now: they're already on your disk, and they must still point outside the repo.
 

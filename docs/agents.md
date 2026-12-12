@@ -50,7 +50,7 @@ The files are written to `ply`'s folder inside the git directory, never into an 
 - **Gemini CLI** skips project skills, agents and hooks in folders you haven't trusted.
 - **Copilot CLI** asks you to trust a folder on first launch.
 
-On top of these, `ply` asks once per repo before writing anything a repo's `ply.json` asks for (see [Trust](../README.md#trust)).
+On top of these, `ply` asks before following a remote layer that a repo's `ply.json` extends (see [Trust](../README.md#trust)).
 
 ## Checking what an agent sees
 

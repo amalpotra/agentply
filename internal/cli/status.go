@@ -9,6 +9,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/amalpotra/agentply/internal/manifest"
+	"github.com/amalpotra/agentply/internal/source"
 )
 
 type statusReport struct {
@@ -31,7 +32,7 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 		return ExitFail
 	}
 
-	l := loadLayers(repoPath)
+	l := loadLayers(repoPath, &source.Cache{})
 	report := statusReport{Config: manifest.Merge(l.Layers), diagnostics: l.diagnostics}
 	if len(l.Layers) > 0 {
 		report.Problems = append(report.Problems, manifest.Validate(l.Layers, report.Config)...)

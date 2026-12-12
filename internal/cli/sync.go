@@ -45,7 +45,8 @@ type synced struct {
 
 // syncRepo validates the layers for repoPath and plans the skill sync; with apply it also carries it out, and with online it may fetch skills from git.
 func syncRepo(repoPath string, apply, online bool) synced {
-	l := loadLayers(repoPath)
+	cache := &source.Cache{Online: online}
+	l := loadLayers(repoPath, cache)
 	s := synced{syncReport: syncReport{Actions: []workspace.Action{}, diagnostics: l.diagnostics}}
 	fail := func(path string, err error) {
 		s.Problems = append(s.Problems, manifest.Problem{Path: path, Message: err.Error()})
@@ -63,16 +64,7 @@ func syncRepo(repoPath string, apply, online bool) synced {
 		fail(repoPath, err)
 		return s
 	}
-	cache := source.Cache{Online: online}
-	fetch := func(src source.Source) (string, error) {
-		if cache.Dir == "" {
-			if cache.Dir, err = source.DefaultDir(); err != nil {
-				return "", err
-			}
-		}
-		return cache.Fetch(src)
-	}
-	changes, problems, warnings := workspace.Plan(s.repo, s.merged.Skills, fetch)
+	changes, problems, warnings := workspace.Plan(s.repo, s.merged.Skills, cache.Fetch)
 	s.Problems = append(s.Problems, problems...)
 	s.Warnings = append(s.Warnings, warnings...)
 	if len(s.Problems) > 0 || len(changes.Actions) == 0 {

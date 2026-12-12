@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/amalpotra/agentply/internal/manifest"
+	"github.com/amalpotra/agentply/internal/source"
 )
 
 type validateReport struct {
@@ -28,7 +29,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 		return ExitFail
 	}
 
-	l := loadLayers(repoPath)
+	l := loadLayers(repoPath, &source.Cache{Online: true})
 	report := validateReport{diagnostics: l.diagnostics}
 	if len(l.Layers) > 0 {
 		report.Problems = append(report.Problems, manifest.Validate(l.Layers, manifest.Merge(l.Layers))...)

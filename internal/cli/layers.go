@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/amalpotra/agentply/internal/manifest"
+	"github.com/amalpotra/agentply/internal/source"
 )
 
 // parseArgs parses flags on either side of an optional path and returns that path.
@@ -55,6 +56,7 @@ func manifestPath(arg string) (string, error) {
 type loaded struct {
 	Layers []manifest.Layer
 	diagnostics
+	cache *source.Cache
 }
 
 // diagnostics are the problems and warnings every command reports.
@@ -67,9 +69,9 @@ func newDiagnostics() diagnostics {
 	return diagnostics{Problems: []manifest.Problem{}, Warnings: []string{}}
 }
 
-// loadLayers reads the repo manifest, then the user and local layers if they exist.
-func loadLayers(repoPath string) loaded {
-	r := loaded{diagnostics: newDiagnostics()}
+// loadLayers reads the repo manifest, then the user and local layers if they exist, fetching remote parents through cache.
+func loadLayers(repoPath string, cache *source.Cache) loaded {
+	r := loaded{diagnostics: newDiagnostics(), cache: cache}
 	fail := func(path string, err error) {
 		r.Problems = append(r.Problems, manifest.Problem{Path: path, Message: err.Error()})
 	}
@@ -138,18 +140,30 @@ func (r *loaded) load(kind manifest.Kind, path string, optional bool) (manifest.
 	return manifest.Layer{}, false
 }
 
-// ancestors returns the layers that l extends, deepest first. Only local paths outside the repo are followed: a file inside the repo could otherwise grant itself a catalogue.
+// ancestors returns the layers that l extends, deepest first. Local paths must point outside the repo, since a file inside it could otherwise grant itself a catalogue; remote sources a repo extends must be trusted.
 func (r *loaded) ancestors(l manifest.Layer, repoDir string, chain []string) []manifest.Layer {
 	var out []manifest.Layer
 	problem := func(format string, args ...any) {
 		r.Problems = append(r.Problems, manifest.Problem{Path: l.Path, Message: fmt.Sprintf(format, args...)})
 	}
 	for _, ref := range l.Manifest.Extends {
-		if !isLocalRef(ref) {
-			r.Warnings = append(r.Warnings, fmt.Sprintf("%s: extends %q: remote layers are not followed yet", l.Path, ref))
-			continue
+		var path string
+		var err error
+		switch {
+		case source.IsRemote(ref):
+			path, err = r.fetchLayer(l, ref)
+		case isLocalRef(ref):
+			path, err = resolveExtends(filepath.Dir(l.Path), ref)
+			switch {
+			case err != nil:
+			case r.fromCache(l.Path) && !r.fromCache(path):
+				err = errors.New("a remote layer can only extend remote sources or files in the same source")
+			case !r.fromCache(l.Path) && r.fromCache(path):
+				err = errors.New("points into ply's cache; extend the remote source instead")
+			}
+		default:
+			err = errors.New("expected a ./relative path, an absolute path, or a github: or git: source")
 		}
-		path, err := resolveExtends(filepath.Dir(l.Path), ref)
 		if err != nil {
 			problem("extends %q: %v", ref, err)
 			continue
@@ -173,6 +187,42 @@ func (r *loaded) ancestors(l manifest.Layer, repoDir string, chain []string) []m
 		out = append(out, parent)
 	}
 	return out
+}
+
+// fetchLayer checks trust for a remote source that l extends and returns the path of its ply.json in the cache.
+func (r *loaded) fetchLayer(l manifest.Layer, ref string) (string, error) {
+	src, err := source.Parse(ref)
+	if err != nil {
+		return "", err
+	}
+	if l.Kind == manifest.Repo {
+		if err := checkTrust(l.Path, ref); err != nil {
+			return "", err
+		}
+	}
+	dir, err := r.cache.Fetch(src)
+	if errors.Is(err, source.ErrUsingCache) {
+		r.Warnings = append(r.Warnings, fmt.Sprintf("%s: extends %q: %v", l.Path, ref, err))
+		err = nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "ply.json"), nil
+}
+
+func (r *loaded) fromCache(path string) bool {
+	dir := r.cache.Dir
+	if dir == "" {
+		var err error
+		if dir, err = source.DefaultDir(); err != nil {
+			return false
+		}
+	}
+	return within(dir, path)
 }
 
 func isLocalRef(ref string) bool {

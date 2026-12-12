@@ -84,7 +84,8 @@ A committed manifest is input from whoever wrote the repo, and that could be any
 
 1. **MCP servers come from a catalogue**, never from a repo. The org or user layer defines each server once (URL, transport, auth), and repos refer to it by name only.
 2. **Plugins come only from allowlisted marketplaces**, which the org or user layer defines.
-3. **`ply` asks once per repo** before its first write. It shows what the repo wants, and asks again when the repo's `mcp` or `plugins` change.
+3. **A remote layer a repo extends needs your OK**, once per source, because it can add catalogue servers and marketplaces. Without a terminal, such as in CI, run `ply trust <source>` first. Layers your own user layer extends are trusted.
+4. **`ply` asks once per repo** before its first write. It shows what the repo wants, and asks again when the repo's `mcp` or `plugins` change.
 
 ```json
 {
@@ -141,11 +142,11 @@ Most people start their agent directly, not through `ply run`. For agents with a
 
 Early and not released yet.
 
-**Works now:** the manifest, layered merge (including `extends` to local paths), `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, and `ply run` with MCP servers for Claude Code, Codex and Copilot CLI.
+**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, and `ply run` with MCP servers for Claude Code, Codex and Copilot CLI.
 
 **Planned:**
 
-- `extends` from git with the trust prompt; plugins; `clean --all`.
+- The per-repo prompt before the first write; plugins; `clean --all`.
 - Sub-agent conversion, the drift hook, the GitHub Action.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 
