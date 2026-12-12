@@ -9,3 +9,4 @@ Short records of design choices and why they were made. Each one is a page: cont
 | [0003](0003-use-agent-clis-to-write-config.md) | Write agent config through each agent's own CLI | accepted |
 | [0004](0004-repo-mcp-only-through-ply-run.md) | The repo's MCP servers reach every agent only through `ply run` | accepted |
 | [0005](0005-fetch-from-git.md) | Fetch skills and layers from git | accepted |
+| [0006](0006-approve-repo-requests.md) | Approve a repo's MCP servers and plugins once per clone | accepted |

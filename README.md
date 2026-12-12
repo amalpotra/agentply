@@ -85,7 +85,7 @@ A committed manifest is input from whoever wrote the repo, and that could be any
 1. **MCP servers come from a catalogue**, never from a repo. The org or user layer defines each server once (URL, transport, auth), and repos refer to it by name only.
 2. **Plugins come only from allowlisted marketplaces**, which the org or user layer defines.
 3. **A remote layer a repo extends needs your OK**, once per source, because it can add catalogue servers and marketplaces. Without a terminal, such as in CI, run `ply trust <source>` first. Layers your own user layer extends are trusted.
-4. **`ply` asks once per repo** before its first write. It shows what the repo wants, and asks again when the repo's `mcp` or `plugins` change.
+4. **`ply` asks once per clone** before an agent gets the MCP servers or plugins the repo asks for, and again only when it asks for more. See [0006](docs/decisions/0006-approve-repo-requests.md).
 
 ```json
 {
@@ -146,7 +146,7 @@ Early and not released yet.
 
 **Planned:**
 
-- The per-repo prompt before the first write; plugins; `clean --all`.
+- Approving a repo's MCP servers and plugins ([0006](docs/decisions/0006-approve-repo-requests.md)); plugins; `clean --all`.
 - Sub-agent conversion, the drift hook, the GitHub Action.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 
