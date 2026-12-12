@@ -52,7 +52,7 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		return ExitUsage
 	}
 
-	report := syncRepo("ply.json", true)
+	report := syncRepo("ply.json", true, true)
 	var servers []namedServer
 	for _, it := range report.merged.MCP {
 		servers = append(servers, namedServer{Name: it.Name, Server: report.merged.Catalogue[it.Name].Server})

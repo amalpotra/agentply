@@ -11,7 +11,7 @@ import (
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=ply", "-c", "user.email=ply@example.invalid"}, args...)...)
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=ply", "-c", "user.email=ply@example.invalid", "-c", "tag.gpgSign=false", "-c", "commit.gpgSign=false"}, args...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -136,11 +136,39 @@ func TestSyncLeavesFilesItDidNotWrite(t *testing.T) {
 	}
 }
 
-func TestSyncWarnsAboutGitSkills(t *testing.T) {
-	repo := gitRepo(t, `{"version":1,"skills":["github:acme/skills//x@v1"]}`, nil)
-	code, out := ply(t, "sync", repo)
-	if code != ExitOK || !strings.Contains(out, "git sources are not synced yet") {
-		t.Errorf("exit %d\n%s", code, out)
+func TestSyncFetchesGitSkills(t *testing.T) {
+	remote := filepath.Join(t.TempDir(), "remote")
+	git(t, filepath.Dir(remote), "init", "-q", "-b", "main", remote)
+	writeFile(t, filepath.Join(remote, "skills", "review", "SKILL.md"), "v1")
+	git(t, remote, "add", ".")
+	git(t, remote, "commit", "-q", "-m", "v1")
+	git(t, remote, "tag", "v1")
+	url := filepath.ToSlash(remote)
+	if !strings.HasPrefix(url, "/") {
+		url = "/" + url
+	}
+	skill := "git:file://" + url + "//skills/review@v1"
+
+	repo := gitRepo(t, `{"version":1,"skills":["`+skill+`"]}`, nil)
+	t.Setenv("PLY_CACHE_DIR", filepath.Join(t.TempDir(), "cache"))
+
+	if code, out := ply(t, "sync", repo, "--check"); code != ExitFail || !strings.Contains(out, "not fetched yet") {
+		t.Fatalf("check before any fetch: exit %d\n%s", code, out)
+	}
+	if code, out := ply(t, "sync", repo); code != ExitOK {
+		t.Fatalf("sync: exit %d\n%s", code, out)
+	}
+	for _, dir := range []string{".claude/skills", ".agents/skills"} {
+		data, err := os.ReadFile(filepath.Join(repo, dir, "review", "SKILL.md"))
+		if err != nil || string(data) != "v1" {
+			t.Errorf("%s/review: %q, %v", dir, data, err)
+		}
+	}
+	if code, out := ply(t, "sync", repo, "--check"); code != ExitOK {
+		t.Errorf("check after sync works offline: exit %d\n%s", code, out)
+	}
+	if status := git(t, repo, "status", "--porcelain"); status != "" {
+		t.Errorf("git status isn't clean:\n%s", status)
 	}
 }
 
@@ -193,5 +221,33 @@ func TestClean(t *testing.T) {
 	}
 	if code, out := ply(t, "clean", repo); code != ExitOK || !strings.Contains(out, "up to date") {
 		t.Errorf("second clean: exit %d\n%s", code, out)
+	}
+}
+
+func TestSyncSkipsUnreachableGitSkills(t *testing.T) {
+	gone := filepath.ToSlash(filepath.Join(t.TempDir(), "gone"))
+	if !strings.HasPrefix(gone, "/") {
+		gone = "/" + gone
+	}
+	missing := "git:file://" + gone + "//skills/x@main"
+	repo := gitRepo(t, `{"version":1,"skills":["./skills/release","`+missing+`"]}`, map[string]string{"skills/release/SKILL.md": skillFile})
+	t.Setenv("PLY_CACHE_DIR", filepath.Join(t.TempDir(), "cache"))
+
+	code, out := ply(t, "sync", repo)
+	if code != ExitOK || !strings.Contains(out, "skipped") {
+		t.Fatalf("sync: exit %d\n%s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".claude", "skills", "release", "SKILL.md")); err != nil {
+		t.Errorf("local skill not linked: %v", err)
+	}
+}
+
+func TestSyncLocalSkillsNeedNoCacheFolder(t *testing.T) {
+	repo := gitRepo(t, `{"version":1,"skills":["./skills/release"]}`, map[string]string{"skills/release/SKILL.md": skillFile})
+	for _, key := range []string{"PLY_CACHE_DIR", "XDG_CACHE_HOME", "HOME", "LocalAppData"} {
+		t.Setenv(key, "")
+	}
+	if code, out := ply(t, "sync", repo); code != ExitOK {
+		t.Fatalf("sync: exit %d\n%s", code, out)
 	}
 }

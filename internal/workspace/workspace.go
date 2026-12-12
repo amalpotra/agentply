@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/amalpotra/agentply/internal/manifest"
+	"github.com/amalpotra/agentply/internal/source"
 )
 
 // SkillDirs are the folders each shared skill is linked into; see docs/decisions/0001.
@@ -105,31 +106,26 @@ func Locate(root string) (Repo, error) {
 	return Repo{Root: root, TopLevel: top, Exclude: abs(lines[1]), State: abs(lines[2])}, nil
 }
 
-// Plan works out the actions that bring the repo in line with skills. Skills from git are left for later and come back as warnings.
-func Plan(r Repo, skills []manifest.Item) (Changes, []manifest.Problem, []string) {
+// Plan works out the actions that bring the repo in line with skills, using fetch for skills from git. A git skill that can't be reached is skipped with a warning, and one that can't be refreshed uses its cached copy.
+func Plan(r Repo, skills []manifest.Item, fetch func(source.Source) (string, error)) (Changes, []manifest.Problem, []string) {
 	var problems []manifest.Problem
 	var warnings []string
 	want := map[string]string{}
 	owner := map[string]string{}
 
 	for _, it := range skills {
-		if !strings.HasPrefix(it.Name, "./") && !strings.HasPrefix(it.Name, "../") {
-			warnings = append(warnings, fmt.Sprintf("skill %q: git sources are not synced yet", it.Name))
-			continue
-		}
 		listedIn := it.From[0].Path
-		src, err := filepath.Abs(filepath.Join(filepath.Dir(listedIn), filepath.FromSlash(it.Name)))
-		if err == nil {
-			src, err = filepath.EvalSymlinks(src)
-		}
-		if errors.Is(err, fs.ErrNotExist) {
-			err = errors.New("folder not found")
-		}
-		if err != nil {
+		src, name, err := skillDir(it.Name, listedIn, fetch)
+		switch {
+		case errors.Is(err, source.ErrUsingCache):
+			warnings = append(warnings, fmt.Sprintf("%s: skill %q: %v", listedIn, it.Name, err))
+		case errors.Is(err, source.ErrUnreachable):
+			warnings = append(warnings, fmt.Sprintf("%s: skill %q skipped: %v", listedIn, it.Name, err))
+			continue
+		case err != nil:
 			problems = append(problems, manifest.Problem{Path: listedIn, Message: fmt.Sprintf("skill %q: %v", it.Name, err)})
 			continue
 		}
-		name := filepath.Base(src)
 		if prev, ok := owner[name]; ok {
 			problems = append(problems, manifest.Problem{Path: listedIn, Message: fmt.Sprintf("skill %q: name %q is already used by %q", it.Name, name, prev)})
 			continue
@@ -187,6 +183,30 @@ func Plan(r Repo, skills []manifest.Item) (Changes, []manifest.Problem, []string
 		actions = append(actions, Action{Op: Record, Path: r.State})
 	}
 	return Changes{Actions: actions, Links: links}, problems, warnings
+}
+
+// skillDir returns the folder a skill links to and the name it's linked under.
+func skillDir(skill, listedIn string, fetch func(source.Source) (string, error)) (string, string, error) {
+	if source.IsRemote(skill) {
+		src, err := source.Parse(skill)
+		if err != nil {
+			return "", "", err
+		}
+		name := src.Name()
+		if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\:`) {
+			return "", "", fmt.Errorf("can't use %q as a skill folder name", name)
+		}
+		dir, err := fetch(src)
+		return dir, name, err
+	}
+	dir, err := filepath.Abs(filepath.Join(filepath.Dir(listedIn), filepath.FromSlash(skill)))
+	if err == nil {
+		dir, err = filepath.EvalSymlinks(dir)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		err = errors.New("folder not found")
+	}
+	return dir, filepath.Base(dir), err
 }
 
 // CleanPlan works out the actions that remove everything ply wrote: recorded links, session MCP files, its exclude block and its record.
@@ -275,7 +295,7 @@ func withBlock(content, block []byte) []byte {
 	return append(append([]byte{}, content...), block...)
 }
 
-// ponytail: the exclude file is shared by all worktrees, so the block holds the last synced worktree's links; key it per worktree if people sync different skill sets side by side.
+// The exclude file is shared by all worktrees, so the block holds the last synced worktree's links; key it per worktree if people sync different skill sets side by side.
 func writeExclude(r Repo, links []string) error {
 	block, err := excludeBlock(r, links)
 	if err != nil {

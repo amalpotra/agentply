@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"fmt"
+	"github.com/amalpotra/agentply/internal/source"
 	"maps"
 	"slices"
 	"strings"
@@ -64,7 +65,7 @@ func Validate(layers []Layer, r Result) []Problem {
 	}
 	for _, it := range r.Skills {
 		if !validSkillSource(it.Name) {
-			add(firstPath(it), "skill %q: expected a ./relative path or a github: source", it.Name)
+			add(firstPath(it), "skill %q: expected a ./relative path, or a github: or git: source", it.Name)
 		}
 	}
 	return problems
@@ -79,9 +80,9 @@ func repoSide(k Kind) bool { return k == Repo || k == Local }
 func firstPath(it Item) string { return it.From[0].Path }
 
 func validSkillSource(s string) bool {
-	if rest, ok := strings.CutPrefix(s, "github:"); ok {
-		owner, repo, _ := strings.Cut(strings.SplitN(rest, "//", 2)[0], "/")
-		return owner != "" && repo != ""
+	if source.IsRemote(s) {
+		_, err := source.Parse(s)
+		return err == nil
 	}
 	return strings.HasPrefix(s, "./") || strings.HasPrefix(s, "../")
 }

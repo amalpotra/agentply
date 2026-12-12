@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/amalpotra/agentply/internal/manifest"
+	"github.com/amalpotra/agentply/internal/source"
 	"github.com/amalpotra/agentply/internal/workspace"
 )
 
@@ -31,7 +32,7 @@ func runSync(args []string, stdout, stderr io.Writer) int {
 		return ExitFail
 	}
 
-	s := syncRepo(repoPath, !*dryRun && !*check)
+	s := syncRepo(repoPath, !*dryRun && !*check, !*check)
 	return finish(stdout, stderr, *asJSON, s.syncReport, *dryRun || *check, *check)
 }
 
@@ -42,8 +43,8 @@ type synced struct {
 	repo   workspace.Repo
 }
 
-// syncRepo validates the layers for repoPath and plans the skill sync; with apply it also carries it out.
-func syncRepo(repoPath string, apply bool) synced {
+// syncRepo validates the layers for repoPath and plans the skill sync; with apply it also carries it out, and with online it may fetch skills from git.
+func syncRepo(repoPath string, apply, online bool) synced {
 	l := loadLayers(repoPath)
 	s := synced{syncReport: syncReport{Actions: []workspace.Action{}, diagnostics: l.diagnostics}}
 	fail := func(path string, err error) {
@@ -62,7 +63,16 @@ func syncRepo(repoPath string, apply bool) synced {
 		fail(repoPath, err)
 		return s
 	}
-	changes, problems, warnings := workspace.Plan(s.repo, s.merged.Skills)
+	cache := source.Cache{Online: online}
+	fetch := func(src source.Source) (string, error) {
+		if cache.Dir == "" {
+			if cache.Dir, err = source.DefaultDir(); err != nil {
+				return "", err
+			}
+		}
+		return cache.Fetch(src)
+	}
+	changes, problems, warnings := workspace.Plan(s.repo, s.merged.Skills, fetch)
 	s.Problems = append(s.Problems, problems...)
 	s.Warnings = append(s.Warnings, warnings...)
 	if len(s.Problems) > 0 || len(changes.Actions) == 0 {

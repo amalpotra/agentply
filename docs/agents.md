@@ -2,7 +2,7 @@
 
 This page says exactly what `ply` writes for each agent, where, and how to undo it. `ply` never edits a committed file. Everything it writes per repo is kept out of git with your repo's exclude file, and recorded so `ply clean` can remove it.
 
-Shared skills from local folders work for all four agents today, because each one reads the linked folders. MCP servers work through `ply run` for Claude Code, Codex and Copilot CLI. Plugins are planned.
+Shared skills, from local folders or git, work for all four agents today, because each one reads the linked folders. MCP servers work through `ply run` for Claude Code, Codex and Copilot CLI. Plugins are planned.
 
 ## What `ply` writes
 

@@ -127,9 +127,9 @@ func TestValidate(t *testing.T) {
 			}},
 		{name: "bad skill sources", repo: `{"version":1,"skills":["/abs","github:acme","skills/x"]}`,
 			want: []string{
-				`ply.json: skill "/abs": expected a ./relative path or a github: source`,
-				`ply.json: skill "github:acme": expected a ./relative path or a github: source`,
-				`ply.json: skill "skills/x": expected a ./relative path or a github: source`,
+				`ply.json: skill "/abs": expected a ./relative path, or a github: or git: source`,
+				`ply.json: skill "github:acme": expected a ./relative path, or a github: or git: source`,
+				`ply.json: skill "skills/x": expected a ./relative path, or a github: or git: source`,
 			}},
 		{name: "user redefines a server", repo: `{"version":1}`, user: `{"version":1,"catalogue":{"github":{"url":"https://other.example"}}}`,
 			want: []string{`user.json: catalogue server "github" is already defined differently in org.json`}},

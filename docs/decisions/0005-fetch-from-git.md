@@ -42,8 +42,10 @@ That raises four questions: how a source is written, where fetched files live, h
 | tag | never once cached | only when you change the pin |
 | branch or none | on every `sync` | on the next `sync` |
 
-- The commit each source resolved to is kept in `ply`'s record for the worktree. `status` shows it, and `sync --check` reports when a branch has moved since the last fetch.
-- Only `sync`, `run` and `validate` use the network. `status` and `sync --check` read the cache only, so the drift hook stays offline. A source that isn't cached yet is reported as "not fetched; run `ply sync`".
+- Each skill link points at the commit's folder in the cache, so the link itself shows which version is in use.
+- `sync --check` stays offline, so it compares against the last fetch: it can't see that a branch moved on the remote. The next `sync` picks that up.
+- Only `sync`, `run` and `validate` use the network. `status` and `sync --check` read the cache only, so the drift hook stays offline. A source that isn't cached yet is reported as "not fetched yet; run ply sync".
+- When the remote can't be reached, a source that's already cached keeps its cached commit and `sync` warns. A source that was never fetched is skipped with a warning, so one unreachable repo doesn't block the other skills.
 
 ### Trust
 
