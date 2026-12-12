@@ -20,6 +20,7 @@ Usage:
 
 Commands:
   init      Create this repo's ply.json, or your user layer with --user [path]
+  add       Add to this repo's ply.json, or your user layer with --user: ply add skill|mcp|plugin <name>...
   run       Sync, then start an agent with the repo's MCP servers and plugins: ply run <claude|codex|copilot|gemini> [args]
   sync      Link shared skills into this repo and fetch plugins [--dry-run] [--check] [--json] [path]
   clean     Remove everything ply wrote in this repo [--dry-run] [--json] [path]
@@ -44,6 +45,8 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 		return ExitOK
 	case "init":
 		return runInit(args[1:], stdout, stderr)
+	case "add":
+		return runAdd(args[1:], stdout, stderr)
 	case "run":
 		return runRun(args[1:], stdout, stderr)
 	case "sync":

@@ -45,15 +45,15 @@ Or download a binary for macOS, Linux or Windows from the [releases page](https:
 }
 ```
 
-**3. Say what a repo needs.** Run `ply init` at the repo's root to create `ply.json`, fill it in, and commit it so everyone gets the same setup:
+**3. Say what a repo needs**, in a `ply.json` you commit so everyone gets the same setup:
 
-```json
-{
-  "version": 1,
-  "skills": ["github:anthropics/skills//skills/pdf@main"],
-  "mcp": ["github"]
-}
+```bash
+ply init
+ply add skill github:anthropics/skills//skills/pdf@main
+ply add mcp github
 ```
+
+`ply add` refuses anything that would make the config invalid, such as a server your catalogue doesn't define, and leaves the file untouched.
 
 **4. Sync and start your agent:**
 
@@ -173,6 +173,7 @@ Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, a
 
 | Command | What it does |
 |---|---|
+| `ply add skill\|mcp\|plugin <name>...` | Add to the repo's `ply.json`, keeping its formatting. `--user` adds to your user layer. Refuses anything that would make the config invalid. |
 | `ply init [path]` | Create a starter `ply.json` at the repo root, or in the folder you name. `--user` creates your user layer instead. Never overwrites a file. |
 | `ply sync` | Link shared skills into this repo and fetch plugins into the cache. `--dry-run` lists what would change; `--check` changes nothing and exits 1 on drift. |
 | `ply status` | Show the merged config and the layer each item came from. `--explain <item>` answers "why do I have this?" |
@@ -214,7 +215,6 @@ Early. Each tagged version is published on the [releases page](https://github.co
 
 **Planned:**
 
-- `ply add skill|mcp|plugin`, so nobody has to edit `ply.json` by hand.
 - `clean --all`; plugins from npm or zip sources or defined only in `marketplace.json`, and plugin options and secrets.
 - Sub-agent conversion, passing `defaults` to agents, and the drift hook.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
