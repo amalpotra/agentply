@@ -117,6 +117,9 @@ func TestRunPassesApprovedPlugins(t *testing.T) {
 	t.Chdir(repo)
 	launched := fakeLaunch(t, ExitOK)
 
+	if code, out := ply(t, "sync"); code != ExitOK || !strings.Contains(out, "plugins ready for ply run: lint@acme") {
+		t.Fatalf("sync: exit %d\n%s", code, out)
+	}
 	if code, out := ply(t, "run", "claude"); code != ExitOK || !strings.Contains(out, "starting without lint@acme") {
 		t.Fatalf("unapproved: exit %d\n%s", code, out)
 	}

@@ -148,7 +148,7 @@ Early and not released yet.
 
 **Planned:**
 
-- `clean --all`; plugins from npm or zip sources, and plugin options and secrets.
+- `clean --all`; plugins from npm or zip sources or defined only in `marketplace.json`, and plugin options and secrets.
 - Sub-agent conversion, the drift hook, the GitHub Action.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 

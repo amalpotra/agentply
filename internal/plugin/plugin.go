@@ -21,6 +21,7 @@ type marketplace struct {
 	Plugins []struct {
 		Name   string          `json:"name"`
 		Source json.RawMessage `json:"source"`
+		Strict *bool           `json:"strict"`
 	} `json:"plugins"`
 }
 
@@ -54,6 +55,9 @@ func Resolve(fetch func(source.Source) (string, error), mkSource, name string) (
 	for _, p := range mk.Plugins {
 		if p.Name != name {
 			continue
+		}
+		if p.Strict != nil && !*p.Strict {
+			return "", errors.New("plugins defined in marketplace.json (\"strict\": false) aren't supported yet")
 		}
 		dir, err := pluginDir(fetch, mkDir, mk.Metadata.PluginRoot, p.Source)
 		if err == nil || errors.Is(err, source.ErrUsingCache) {
@@ -89,7 +93,7 @@ func pluginDir(fetch func(source.Source) (string, error), mkDir, root string, ra
 	switch r.Source {
 	case "github":
 		spec = "github:" + r.Repo
-	case "url":
+	case "url", "git-subdir":
 		spec = "git:" + r.URL
 	default:
 		return "", fmt.Errorf("source type %q isn't supported yet", r.Source)

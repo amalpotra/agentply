@@ -46,7 +46,7 @@ Plugins are fetched from the marketplace's git source into `ply`'s cache by `ply
 | Copilot CLI | `--plugin-dir=<folder>` for each plugin |
 | Codex, Gemini CLI | not possible yet; they start without them, with a warning |
 
-Nothing is installed into an agent, so `claude plugin list` and `copilot plugin list` show them only during a `ply run` session (Copilot lists them under "External Plugins"). Plugins only the repo asks for need approval, like MCP servers. Plugin sources from npm, zip URLs or commands aren't supported yet, and `ply` doesn't set plugin options or secrets.
+Nothing is installed into an agent, so `claude plugin list` and `copilot plugin list` show them only during a `ply run` session (Copilot lists them under "External Plugins"). Plugins only the repo asks for need approval, like MCP servers. Plugins defined only in `marketplace.json` (`"strict": false`) and plugin sources from npm, zip URLs or commands aren't supported yet, and `ply` doesn't set plugin options or secrets.
 
 ## Trust prompts
 

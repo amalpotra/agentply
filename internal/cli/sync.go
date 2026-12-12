@@ -16,6 +16,8 @@ import (
 
 type syncReport struct {
 	Actions []workspace.Action `json:"actions"`
+	// Plugins lists the plugins ready in the cache for ply run, as name@marketplace.
+	Plugins []string `json:"plugins,omitempty"`
 	diagnostics
 }
 
@@ -104,6 +106,7 @@ func (s *synced) fetchPlugins(cache *source.Cache) {
 			continue
 		}
 		s.plugins[it.Name] = dir
+		s.Plugins = append(s.Plugins, it.Name)
 	}
 }
 
@@ -158,6 +161,9 @@ func finish(stdout, stderr io.Writer, asJSON bool, r syncReport, preview, check 
 		}
 		if len(r.Problems) == 0 && len(r.Actions) == 0 {
 			fmt.Fprintln(stdout, "up to date")
+		}
+		if len(r.Plugins) > 0 {
+			fmt.Fprintf(stdout, "plugins ready for ply run: %s\n", strings.Join(r.Plugins, ", "))
 		}
 	}
 	if len(r.Problems) > 0 || (check && len(r.Actions) > 0) {

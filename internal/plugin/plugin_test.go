@@ -44,11 +44,13 @@ func gitRepo(t *testing.T, files map[string]string) string {
 }
 
 func TestResolve(t *testing.T) {
-	other := gitRepo(t, map[string]string{"plugins/far/.claude-plugin/plugin.json": `{"name":"far"}`})
+	other := gitRepo(t, map[string]string{"plugins/far/.claude-plugin/plugin.json": `{"name":"far"}`, ".claude-plugin/plugin.json": `{"name":"byurl"}`})
 	mk := gitRepo(t, map[string]string{
 		".claude-plugin/marketplace.json": `{"metadata":{"pluginRoot":"./plugins"},"plugins":[
 			{"name":"near","source":"./near"},
-			{"name":"far","source":{"source":"url","url":"` + other + `","path":"plugins/far","ref":"main"}},
+			{"name":"far","source":{"source":"git-subdir","url":"` + other + `","path":"plugins/far","ref":"main"}},
+			{"name":"byurl","source":{"source":"url","url":"` + other + `","ref":"main"}},
+			{"name":"loose","source":"./near","strict":false},
 			{"name":"npm","source":{"source":"npm","package":"x"}},
 			{"name":"short","source":{"source":"github","repo":"a/b","sha":"a1b2c3d"}},
 			{"name":"escape","source":"../../.."},
@@ -58,7 +60,7 @@ func TestResolve(t *testing.T) {
 	cache := &source.Cache{Dir: filepath.Join(t.TempDir(), "cache"), Online: true}
 	mkSource := "git:" + mk + "@main"
 
-	for name, want := range map[string]string{"near": "plugins/near", "far": "plugins/far"} {
+	for name, want := range map[string]string{"near": "plugins/near", "far": "plugins/far", "byurl": ""} {
 		dir, err := Resolve(cache.Fetch, mkSource, name)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -74,6 +76,7 @@ func TestResolve(t *testing.T) {
 	for name, want := range map[string]string{
 		"npm":     `source type "npm" isn't supported yet`,
 		"short":   "use the full 40-character commit",
+		"loose":   `("strict": false) aren't supported yet`,
 		"escape":  "points outside the marketplace",
 		"missing": "isn't a folder in the marketplace",
 		"nobody":  `has no plugin "nobody"`,
