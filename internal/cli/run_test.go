@@ -34,6 +34,7 @@ func runRepo(t *testing.T, plyJSON string) string {
 	repo := gitRepo(t, plyJSON, map[string]string{"skills/release/SKILL.md": skillFile})
 	writeFile(t, filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ply", "ply.json"), catalogueUser)
 	t.Chdir(repo)
+	ply(t, "approve", "--yes")
 	return repo
 }
 

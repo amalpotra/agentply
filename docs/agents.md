@@ -32,6 +32,8 @@ Servers from every layer are passed to the agent for one session, when you start
 
 The files are written to `ply`'s folder inside the git directory, never into an agent's own config, and `ply clean` removes them. Start an agent directly and it has only the servers in its own config.
 
+Servers that only the repo's `ply.json` lists need your approval once per clone ([0006](decisions/0006-approve-repo-requests.md)). Until then, `ply run` asks, or starts without them and prints a warning. `ply status` marks them "not approved".
+
 `ply` passes servers without credentials. Signing in stays with each agent.
 
 ### Plugins

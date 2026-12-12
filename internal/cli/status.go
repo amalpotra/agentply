@@ -4,16 +4,19 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/amalpotra/agentply/internal/manifest"
 	"github.com/amalpotra/agentply/internal/source"
+	"github.com/amalpotra/agentply/internal/workspace"
 )
 
 type statusReport struct {
-	Config manifest.Result `json:"config"`
+	Config      manifest.Result `json:"config"`
+	NotApproved approval        `json:"not_approved"`
 	diagnostics
 }
 
@@ -36,6 +39,12 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 	report := statusReport{Config: manifest.Merge(l.Layers), diagnostics: l.diagnostics}
 	if len(l.Layers) > 0 {
 		report.Problems = append(report.Problems, manifest.Validate(l.Layers, report.Config)...)
+	}
+	report.NotApproved = pending(report.Config, l.requested, approval{})
+	if repo, err := workspace.Locate(filepath.Dir(repoPath)); err == nil {
+		if approved, err := readApproved(repo.Approved); err == nil {
+			report.NotApproved = pending(report.Config, l.requested, approved)
+		}
 	}
 
 	if *explain != "" {
@@ -77,17 +86,21 @@ func printStatus(w io.Writer, r statusReport) {
 		}
 		tw.Flush()
 	}
-	items := func(list []manifest.Item) []string {
+	items := func(list []manifest.Item, notApproved []string) []string {
 		var rows []string
 		for _, it := range list {
-			rows = append(rows, it.Name+"\t"+layerNames(it.From))
+			row := it.Name + "\t" + layerNames(it.From)
+			if slices.Contains(notApproved, it.Name) {
+				row += "\tnot approved"
+			}
+			rows = append(rows, row)
 		}
 		return rows
 	}
-	section("skills", items(r.Config.Skills))
-	section("mcp", items(r.Config.MCP))
-	section("plugins", items(r.Config.Plugins))
-	section("agents", items(r.Config.Agents))
+	section("skills", items(r.Config.Skills, nil))
+	section("mcp", items(r.Config.MCP, r.NotApproved.MCP))
+	section("plugins", items(r.Config.Plugins, r.NotApproved.Plugins))
+	section("agents", items(r.Config.Agents, nil))
 
 	var defaults, problems []string
 	for _, name := range defaultNames(r.Config.Defaults) {

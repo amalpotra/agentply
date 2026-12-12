@@ -57,6 +57,8 @@ type loaded struct {
 	Layers []manifest.Layer
 	diagnostics
 	cache *source.Cache
+	// requested holds the paths of layers the repo chose: its ply.json and what it extends by local path, unless your own layers or a trusted remote layer also reach them. Their MCP servers and plugins need approval; see docs/decisions/0006.
+	requested map[string]bool
 }
 
 // diagnostics are the problems and warnings every command reports.
@@ -86,6 +88,7 @@ func loadLayers(repoPath string, cache *source.Cache) loaded {
 		return r
 	}
 	r.Layers = []manifest.Layer{repo}
+	r.requested = map[string]bool{repo.Path: true}
 	repoDir, err := filepath.Abs(filepath.Dir(repoPath))
 	if err != nil {
 		fail(repoPath, err)
@@ -182,6 +185,10 @@ func (r *loaded) ancestors(l manifest.Layer, repoDir string, chain []string) []m
 		}
 		if len(parent.Manifest.Extends) > 0 {
 			parent.Kind = manifest.Team
+		}
+		fromRepo := r.requested[l.Path] && !source.IsRemote(ref)
+		if _, seen := r.requested[path]; !fromRepo || !seen {
+			r.requested[path] = fromRepo
 		}
 		out = append(out, r.ancestors(parent, repoDir, append(chain, path))...)
 		out = append(out, parent)

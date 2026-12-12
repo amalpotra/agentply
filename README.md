@@ -122,6 +122,8 @@ Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, a
 | `ply add skill\|mcp\|plugin <name>` | Add to your user layer. `--repo` edits `ply.json` for you to commit. |
 | `ply validate [path]` | Check a manifest against the schema, the catalogue and the allowlist. Exits 1 if invalid. |
 | `ply run <agent> [args]` | Sync if needed, then start the agent with your arguments. |
+| `ply approve [path]` | Approve the MCP servers and plugins this repo asks for. `--yes` skips the question. |
+| `ply trust <source>` | Trust a remote layer that repos extend, so CI isn't asked. |
 | `ply clean` | Remove everything `ply` wrote in this repo. `--all` does it everywhere. |
 
 Exit codes: `0` OK, `1` drift or invalid, `2` usage error. `status` and `validate` take `--json`.
@@ -142,11 +144,11 @@ Most people start their agent directly, not through `ply run`. For agents with a
 
 Early and not released yet.
 
-**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, and `ply run` with MCP servers for Claude Code, Codex and Copilot CLI.
+**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, and `ply run` with MCP servers for Claude Code, Codex and Copilot CLI.
 
 **Planned:**
 
-- Approving a repo's MCP servers and plugins ([0006](docs/decisions/0006-approve-repo-requests.md)); plugins; `clean --all`.
+- Plugins; `clean --all`.
 - Sub-agent conversion, the drift hook, the GitHub Action.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 

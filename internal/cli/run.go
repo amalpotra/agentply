@@ -10,8 +10,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/amalpotra/agentply/internal/manifest"
+	"github.com/amalpotra/agentply/internal/workspace"
 )
 
 // launch starts an agent and returns its exit code; tests replace it.
@@ -70,6 +72,7 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		return ExitFail
 	}
 
+	servers = approvedServers(report.repo, report.merged, report.requested, servers, stderr)
 	if agent == "gemini" && len(servers) > 0 {
 		fmt.Fprintln(stderr, "warning: Gemini CLI can't take MCP servers for one session, so this session won't have the repo's servers")
 		servers = nil
@@ -80,6 +83,28 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		return ExitFail
 	}
 	return launch(agent, append(mcpArgs, agentArgs...), stdout, stderr)
+}
+
+// approvedServers asks about servers only the repo lists and hasn't had approved, and leaves out the ones that stay unapproved.
+func approvedServers(repo workspace.Repo, merged manifest.Result, requested map[string]bool, servers []namedServer, stderr io.Writer) []namedServer {
+	approved, err := readApproved(repo.Approved)
+	if err != nil {
+		fmt.Fprintf(stderr, "warning: %v; asking again\n", short(err.Error()))
+	}
+	p := pending(merged, requested, approved)
+	if p.empty() {
+		return servers
+	}
+	if yes, asked := confirm(approvalQuestion(p)); yes && asked {
+		if err := approve(repo, p); err != nil {
+			fmt.Fprintf(stderr, "warning: approval not saved: %v\n", err)
+		}
+		return servers
+	}
+	if len(p.MCP) > 0 {
+		fmt.Fprintf(stderr, "warning: starting without %s, which this repo asks for but you haven't approved; run ply approve\n", strings.Join(p.MCP, ", "))
+	}
+	return slices.DeleteFunc(servers, func(s namedServer) bool { return slices.Contains(p.MCP, s.Name) })
 }
 
 // mcpArgs returns the flags that give one session the repo's MCP servers; see docs/decisions/0004.

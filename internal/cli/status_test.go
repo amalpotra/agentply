@@ -35,7 +35,7 @@ func TestStatusText(t *testing.T) {
   ./skills/release  repo
   ./mine            repo, user
 mcp
-  github  repo
+  github  repo  not approved
 defaults
   claude.effort = high  user
   claude.model = opus   repo

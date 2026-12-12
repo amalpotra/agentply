@@ -39,15 +39,16 @@ func runSync(args []string, stdout, stderr io.Writer) int {
 // synced is the outcome of syncing a repo, with what ply run needs to start an agent.
 type synced struct {
 	syncReport
-	merged manifest.Result
-	repo   workspace.Repo
+	merged    manifest.Result
+	repo      workspace.Repo
+	requested map[string]bool
 }
 
 // syncRepo validates the layers for repoPath and plans the skill sync; with apply it also carries it out, and with online it may fetch skills from git.
 func syncRepo(repoPath string, apply, online bool) synced {
 	cache := &source.Cache{Online: online}
 	l := loadLayers(repoPath, cache)
-	s := synced{syncReport: syncReport{Actions: []workspace.Action{}, diagnostics: l.diagnostics}}
+	s := synced{syncReport: syncReport{Actions: []workspace.Action{}, diagnostics: l.diagnostics}, requested: l.requested}
 	fail := func(path string, err error) {
 		s.Problems = append(s.Problems, manifest.Problem{Path: path, Message: err.Error()})
 	}

@@ -24,6 +24,7 @@ Commands:
   clean     Remove everything ply wrote in this repo [--dry-run] [--json] [path]
   status    Show the merged config and where each item came from [--json] [--explain item] [path]
   validate  Check ply.json, plus your user and local layers [--json] [path]
+  approve   Approve the MCP servers and plugins this repo asks for [--yes] [path]
   trust     Trust a remote layer that repos extend, without being asked: ply trust <source>...
   version   Print the ply version
   help      Show this help
@@ -49,6 +50,8 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 		return runStatus(args[1:], stdout, stderr)
 	case "validate":
 		return runValidate(args[1:], stdout, stderr)
+	case "approve":
+		return runApprove(args[1:], stdout, stderr)
 	case "trust":
 		return runTrust(args[1:], stdout, stderr)
 	case "version", "--version":

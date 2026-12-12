@@ -32,6 +32,8 @@ type Repo struct {
 	TopLevel string
 	Exclude  string
 	State    string
+	// Approved records the repo's MCP servers and plugins the user approved, shared by all worktrees; see docs/decisions/0006.
+	Approved string
 }
 
 // State is ply's record of what it wrote in one worktree.
@@ -84,12 +86,12 @@ func Locate(root string) (Repo, error) {
 	if real, err := filepath.EvalSymlinks(root); err == nil {
 		root = real
 	}
-	out, err := exec.Command("git", "-C", root, "rev-parse", "--show-toplevel", "--git-path", "info/exclude", "--git-path", "ply/state.json").Output()
+	out, err := exec.Command("git", "-C", root, "rev-parse", "--show-toplevel", "--git-path", "info/exclude", "--git-path", "ply/state.json", "--git-common-dir").Output()
 	if err != nil {
 		return Repo{}, fmt.Errorf("%s is not in a git repository", root)
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) != 3 {
+	if len(lines) != 4 {
 		return Repo{}, fmt.Errorf("unexpected output from git rev-parse: %q", out)
 	}
 	abs := func(p string) string {
@@ -103,7 +105,7 @@ func Locate(root string) (Repo, error) {
 	if real, err := filepath.EvalSymlinks(top); err == nil {
 		top = real
 	}
-	return Repo{Root: root, TopLevel: top, Exclude: abs(lines[1]), State: abs(lines[2])}, nil
+	return Repo{Root: root, TopLevel: top, Exclude: abs(lines[1]), State: abs(lines[2]), Approved: filepath.Join(abs(lines[3]), "ply", "approved.json")}, nil
 }
 
 // Plan works out the actions that bring the repo in line with skills, using fetch for skills from git. A git skill that can't be reached is skipped with a warning, and one that can't be refreshed uses its cached copy.
@@ -224,6 +226,9 @@ func CleanPlan(r Repo) (Changes, error) {
 	sessionFiles, _ := filepath.Glob(filepath.Join(filepath.Dir(r.State), "mcp-*.json"))
 	for _, path := range sessionFiles {
 		actions = append(actions, Action{Op: Unlink, Path: path})
+	}
+	if _, err := os.Stat(r.Approved); err == nil {
+		actions = append(actions, Action{Op: Unlink, Path: r.Approved})
 	}
 	if current, _ := os.ReadFile(r.Exclude); !bytes.Equal(withBlock(current, nil), current) {
 		actions = append(actions, Action{Op: Exclude, Path: r.Exclude})

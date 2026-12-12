@@ -14,7 +14,7 @@ Skills are left out, as in [0005](0005-fetch-from-git.md): a repo can already pu
 
 ### What needs approval
 
-- The MCP servers and plugins that the repo's own `ply.json` lists.
+- The MCP servers and plugins that the repo's own `ply.json` lists, or that a layer it extends by local path lists. That layer could be any file on your disk, so it counts as the repo's choice.
 - Not what your user layer, `ply.local.json`, or a trusted org or team layer lists: you already chose those.
 
 ### When ply asks
