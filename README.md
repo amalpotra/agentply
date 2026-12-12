@@ -1,0 +1,163 @@
+# agentply
+
+> **Status: design.** This README describes the tool before it exists. Nothing here is implemented yet. Issues and comments on the design are welcome.
+>
+> The project is `agentply`; the command is `ply`.
+
+**One config for every coding agent your team uses, in layers.**
+
+`ply` reads layered config files from your org, team, repo and machine. It merges them and writes the result into each coding agent's own config: skills, MCP servers, plugins, sub-agents and defaults. You declare things once and every agent gets them. Nobody has to keep three copies in step.
+
+```console
+$ ply sync
+org      github:acme/agent-config@v3   4 skills, 3 MCP servers
+team     github:acme/agent-config//teams/payments
+repo     ./ply.json                    +2 skills, +1 MCP server
+user     ~/.config/ply/ply.json        +1 skill
+
+claude   6 skills, 4 MCP servers   updated
+codex    6 skills, 4 MCP servers   up to date
+```
+
+## Why
+
+Coding agents each read their own files: `.claude/`, `.codex/`, `.github/`, `.cursor/` and more. Teams that use more than one agent end up with:
+
+- **Copies that drift.** The same skill is pasted into several repos, and every copy is a little different.
+- **Setup that lives in people's heads.** A repo can't say "work here needs these skills and this MCP server", so two people in the same repo run different setups.
+- **No safe default for shared repos.** A config file committed to a repo can point your agent at any server. Cloning a fork shouldn't do that.
+- **No answer to "why do I have this?"** When something shows up in your agent, nothing tells you where it came from.
+
+Tools exist that sync one person's config across agents. `ply` is for teams. Config comes in layers that different people own, gets checked in CI, and is safe to use on a repo you don't control.
+
+## How it works
+
+### Layers
+
+| Layer | Where it lives | Who owns it |
+|---|---|---|
+| **org** | a git repo, referenced by `extends` | platform or DevEx team |
+| **team** | a folder in that repo, or another repo | each team |
+| **repo** | `ply.json` at the repo root, committed | the repo's maintainers |
+| **user** | `~/.config/ply/ply.json` | you, applies everywhere |
+| **local** | `ply.local.json` at the repo root, never committed | you, this repo only |
+
+Layers merge from top to bottom with two rules:
+
+- **Lists only grow.** A lower layer can add skills, MCP servers or plugins, but can't remove what a higher layer requires.
+- **Single values: the last layer wins.** That covers defaults such as an agent's model.
+
+### Manifest
+
+```json
+{
+  "$schema": "https://agentply.dev/schema/v1.json",
+  "version": 1,
+  "extends": ["github:acme/agent-config@v3", "github:acme/agent-config//teams/payments@v3"],
+  "skills": [
+    "github:acme/skills//frontend-baseline@v1.4.0",
+    "./skills/release-notes"
+  ],
+  "mcp": ["github", "sentry"],
+  "plugins": ["acme@acme-marketplace"],
+  "agents": ["./agents/reviewer.md"],
+  "defaults": {
+    "claude": { "model": "sonnet" },
+    "codex": { "model": "gpt-5-codex" }
+  }
+}
+```
+
+- **`skills`** are local folders or git sources. Pin a git source with `@ref` to control when changes reach you; leave it unpinned to track the default branch.
+- **`mcp`** names servers from the **catalogue** (see Trust). A repo can't define a server inline.
+- **`plugins`** are marketplace plugins, for agents that support them.
+- **`agents`** are sub-agent definitions written once. `ply` converts each one into every agent's own format.
+- **`defaults`** are set per agent, because model names and settings differ between agents.
+- **`version`** lets the format grow. An older `ply` warns about keys it doesn't know instead of failing, and skips a layer with a newer version with a hint to upgrade.
+
+The JSON Schema gives editors autocomplete and typo checks, and holds the key descriptions that JSON can't carry as comments.
+
+### Trust
+
+A committed manifest is input from whoever wrote the repo, and that could be anyone with a fork. So:
+
+1. **MCP servers come from a catalogue**, never from a repo. The org or user layer defines each server once (URL, transport, auth), and repos refer to it by name only.
+2. **Plugins come only from allowlisted marketplaces**, which the org or user layer defines.
+3. **`ply` asks once per repo** before its first write. It shows what the repo wants, and asks again when the repo's `mcp` or `plugins` change.
+
+```json
+{
+  "catalogue": {
+    "github": { "url": "https://api.githubcopilot.com/mcp/", "auth": "oauth" },
+    "sentry": { "url": "https://mcp.sentry.dev/mcp", "auth": "oauth" }
+  },
+  "allow": { "marketplaces": ["acme-marketplace"] }
+}
+```
+
+`ply` never stores secrets. A server that needs a token is registered without one, and `ply` prints the command for you to add it yourself.
+
+### Where it writes
+
+`ply` writes only to places that are **not committed**. It records every file it writes, so `ply clean` can remove exactly those and nothing else.
+
+| Agent | User scope | Per repo |
+|---|---|---|
+| Claude Code | `~/.claude/skills`, `claude mcp add --scope user` | `.claude/skills/<name>` links (git-excluded), `claude mcp add --scope local` |
+| Codex | `~/.codex/config.toml` for MCP; skills folder to be confirmed | to be confirmed |
+| Copilot CLI | `~/.copilot` | to be confirmed |
+| Gemini CLI | `~/.gemini` | to be confirmed |
+
+Every location is checked against each agent's current release before it ships. "To be confirmed" means that agent may only get per-repo config through `ply run`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `ply init` | Create a `ply.json` in this repo, or a user layer. |
+| `ply sync` | Merge the layers and write them into every installed agent. `--dry-run` prints a diff; `--check` writes nothing and exits 1 on drift. |
+| `ply status` | Show the merged config and the layer each item came from. `--explain <item>` answers "why do I have this?" |
+| `ply add skill\|mcp\|plugin <name>` | Add to your user layer. `--repo` edits `ply.json` for you to commit. |
+| `ply validate [path]` | Check a manifest against the schema, the catalogue and the allowlist. Exits 1 if invalid. |
+| `ply run <agent> [args]` | Sync if needed, then start the agent with your arguments. |
+| `ply clean` | Remove everything `ply` wrote in this repo. `--all` does it everywhere. |
+
+Exit codes: `0` OK, `1` drift or invalid, `2` usage error. `status` and `validate` take `--json`.
+
+## In CI
+
+```yaml
+- uses: agentply/validate-action@v1
+```
+
+This fails the pull request when `ply.json` is invalid, names an MCP server outside the catalogue, or uses a marketplace that isn't allowed.
+
+## Staying in sync
+
+Most people start their agent directly, not through `ply run`. For agents with a session-start hook, `ply` can install one that runs `ply sync --check` and prints one line when the repo has drifted. It never blocks your session and never uses the network.
+
+## Roadmap
+
+- **v0.1:** manifest, merge, `status`, `validate`, `sync` (`--dry-run`, `--check`), `clean`; skills and MCP for Claude Code and Codex.
+- **v0.2:** Copilot CLI and Gemini CLI; plugins; remote `extends`; the trust prompt.
+- **v0.3:** sub-agent conversion, the drift hook, the GitHub Action.
+- **Later:** Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
+
+## Non-goals
+
+- **Not a package registry.** Skills come from git; `ply` doesn't host anything.
+- **Not a secrets manager.** Tokens stay in each agent's own sign-in flow.
+- **Not a replacement for each agent's files.** A repo's own skills can stay in `.claude/skills`; `ply` adds to it and never rewrites committed files.
+- **No instruction-file merging in v1.** `AGENTS.md` already works across most agents.
+
+## Similar tools
+
+[agentsync](https://docs.rs/crate/agentsync), [agsync](https://github.com/yiftahb/agsync), [gaal](https://github.com/getgaal/gaal) and vsync sync one person's skills and MCP config across agents. Use them if that's all you need. `ply` adds layers with owners, a trust model for repo config, CI validation and drift checks.
+
+## Building
+
+Written in Go, released as a single binary for macOS, Linux and Windows. Each agent's writer has golden-file tests, and CI runs on all three operating systems.
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE).
