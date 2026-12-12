@@ -115,6 +115,7 @@ Layers merge from top to bottom with two rules:
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/amalpotra/agentply/main/schema/ply.schema.json",
   "version": 1,
   "extends": ["github:acme/agent-config@v3", "github:acme/agent-config//teams/payments@v3"],
   "skills": [
@@ -139,7 +140,7 @@ Layers merge from top to bottom with two rules:
 - **`defaults`** are set per agent, because model names and settings differ between agents. Passing them to agents is planned; today `ply status` shows them and where each came from.
 - **`version`** lets the format grow. An older `ply` warns about keys it doesn't know instead of failing, and skips a layer with a newer version with a hint to upgrade.
 
-`ply` warns about misspelled keys and suggests the likely one, such as `skils` for `skills`.
+With `$schema` set, which `ply init` does for you, editors offer autocomplete, show what each key means, and flag typos as you type. `ply` itself warns about misspelled keys too, and suggests the likely one, such as `skils` for `skills`.
 
 ### Trust
 
@@ -175,7 +176,7 @@ Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, a
 | `ply init [path]` | Create a starter `ply.json` at the repo root, or in the folder you name. `--user` creates your user layer instead. Never overwrites a file. |
 | `ply sync` | Link shared skills into this repo and fetch plugins into the cache. `--dry-run` lists what would change; `--check` changes nothing and exits 1 on drift. |
 | `ply status` | Show the merged config and the layer each item came from. `--explain <item>` answers "why do I have this?" |
-| `ply validate [path]` | Check a manifest against the schema, the catalogue and the defined marketplaces. Exits 1 if invalid. |
+| `ply validate [path]` | Check a manifest's keys and sources against the catalogue and the defined marketplaces. Exits 1 if invalid. |
 | `ply run <agent> [args]` | Sync, then start the agent with the repo's MCP servers and plugins, and your arguments. |
 | `ply approve [path]` | Approve the MCP servers and plugins this repo asks for. `--yes` skips the question. |
 | `ply trust <source>` | Trust a remote layer that repos extend, so CI isn't asked. |
@@ -215,7 +216,7 @@ Early. Each tagged version is published on the [releases page](https://github.co
 
 - `ply add skill|mcp|plugin`, so nobody has to edit `ply.json` by hand.
 - `clean --all`; plugins from npm or zip sources or defined only in `marketplace.json`, and plugin options and secrets.
-- Sub-agent conversion, passing `defaults` to agents, the drift hook, and a JSON Schema for editors.
+- Sub-agent conversion, passing `defaults` to agents, and the drift hook.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 
 ## Non-goals

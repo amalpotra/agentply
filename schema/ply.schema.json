@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/amalpotra/agentply/main/schema/ply.schema.json",
+  "title": "ply.json",
+  "description": "One layer of agentply config: an org or team layer, a repo's ply.json, your user layer, or ply.local.json.",
+  "type": "object",
+  "required": ["version"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The JSON Schema for this file, for editors."
+    },
+    "version": {
+      "const": 1,
+      "description": "The manifest format. An older ply skips a layer with a newer version."
+    },
+    "extends": {
+      "type": "array",
+      "description": "The org and team layers above this one, as git sources (github:owner/repo//path@ref, git:<url>//path@ref) or local paths. A remote layer a repo extends needs your trust once.",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "skills": {
+      "type": "array",
+      "description": "Skill folders to link into the repo: ./relative paths, or github: and git: sources. Pin a git source with @ref.",
+      "items": {
+        "type": "string",
+        "pattern": "^(\\./|\\.\\./|github:|git:)",
+        "examples": ["./skills/release-notes", "github:acme/skills//frontend-baseline@v1.4.0"]
+      },
+      "uniqueItems": true
+    },
+    "mcp": {
+      "type": "array",
+      "description": "MCP servers to give agents, by name from the catalogue. A repo can't define a server itself.",
+      "items": { "$ref": "#/definitions/name" },
+      "uniqueItems": true
+    },
+    "plugins": {
+      "type": "array",
+      "description": "Plugins as name@marketplace, from a marketplace your org or user layer defines.",
+      "items": {
+        "type": "string",
+        "pattern": "^[^@]+@[^@]+$",
+        "examples": ["lint@acme-marketplace"]
+      },
+      "uniqueItems": true
+    },
+    "agents": {
+      "type": "array",
+      "description": "Sub-agent definitions to convert for each agent. Planned: ply merges and shows them today.",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "defaults": {
+      "type": "object",
+      "description": "Settings per agent, such as the model. The last layer wins. Planned: ply shows them today.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "type": "string" }
+      },
+      "examples": [{ "claude": { "model": "sonnet" } }]
+    },
+    "catalogue": {
+      "type": "object",
+      "description": "MCP servers that repos can name in \"mcp\". Only org, team and user layers can define them.",
+      "propertyNames": { "$ref": "#/definitions/name" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["url"],
+        "additionalProperties": false,
+        "properties": {
+          "url": { "type": "string", "format": "uri", "description": "The server's URL." },
+          "auth": { "type": "string", "description": "How the server signs you in, such as oauth. Signing in stays with each agent." }
+        }
+      }
+    },
+    "marketplaces": {
+      "type": "object",
+      "description": "Plugin marketplaces that repos can use in \"plugins\". Only org, team and user layers can define them.",
+      "propertyNames": { "$ref": "#/definitions/name" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["source"],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^(github|git):",
+            "description": "The git source holding .claude-plugin/marketplace.json, such as github:acme/agent-plugins@v2."
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    }
+  }
+}

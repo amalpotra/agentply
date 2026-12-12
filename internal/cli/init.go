@@ -9,10 +9,12 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/amalpotra/agentply/internal/manifest"
 	"github.com/amalpotra/agentply/internal/workspace"
 )
 
 const repoStarter = `{
+  "$schema": "` + manifest.SchemaURL + `",
   "version": 1,
   "extends": [],
   "skills": [],
@@ -22,6 +24,7 @@ const repoStarter = `{
 `
 
 const userStarter = `{
+  "$schema": "` + manifest.SchemaURL + `",
   "version": 1,
   "catalogue": {},
   "marketplaces": {}

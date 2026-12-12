@@ -11,6 +11,9 @@ import (
 	"slices"
 )
 
+// SchemaURL is where editors find the JSON Schema for ply.json, kept in schema/ply.schema.json.
+const SchemaURL = "https://raw.githubusercontent.com/amalpotra/agentply/main/schema/ply.schema.json"
+
 // SchemaVersion is the newest manifest version this build understands.
 const SchemaVersion = 1
 
