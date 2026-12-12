@@ -19,6 +19,8 @@ Usage:
   ply <command> [arguments]
 
 Commands:
+  sync      Link shared skills into this repo [--dry-run] [--check] [--json] [path]
+  clean     Remove everything ply wrote in this repo [--dry-run] [--json] [path]
   status    Show the merged config and where each item came from [--json] [--explain item] [path]
   validate  Check ply.json, plus your user and local layers [--json] [path]
   version   Print the ply version
@@ -35,6 +37,10 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return ExitOK
+	case "sync":
+		return runSync(args[1:], stdout, stderr)
+	case "clean":
+		return runClean(args[1:], stdout, stderr)
 	case "status":
 		return runStatus(args[1:], stdout, stderr)
 	case "validate":

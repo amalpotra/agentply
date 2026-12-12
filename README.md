@@ -141,12 +141,12 @@ Most people start their agent directly, not through `ply run`. For agents with a
 
 Early and not released yet.
 
-**Works now:** the manifest, layered merge (including `extends` to local paths), `ply status` and `ply validate`.
+**Works now:** the manifest, layered merge (including `extends` to local paths), `ply status`, `ply validate`, and `ply sync` and `ply clean` for skills from local folders.
 
 **Planned:**
 
-- `sync` (with `--dry-run` and `--check`) and `clean`, starting with skills and MCP servers for Claude Code and Codex.
-- Copilot CLI and Gemini CLI; plugins; `extends` from git; the trust prompt.
+- Syncing skills from git and MCP servers, starting with Claude Code and Codex.
+- MCP servers for Copilot CLI and Gemini CLI; plugins; `extends` from git; `clean --all`; the trust prompt.
 - Sub-agent conversion, the drift hook, the GitHub Action.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 
