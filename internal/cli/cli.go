@@ -26,6 +26,7 @@ Commands:
   validate  Check ply.json, plus your user and local layers [--json] [path]
   approve   Approve the MCP servers and plugins this repo asks for [--yes] [path]
   trust     Trust a remote layer that repos extend, without being asked: ply trust <source>...
+  cache     Remove cached commits no repo has used for 30 days: ply cache clean [--all] [--dry-run]
   version   Print the ply version
   help      Show this help
 `
@@ -54,6 +55,8 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 		return runApprove(args[1:], stdout, stderr)
 	case "trust":
 		return runTrust(args[1:], stdout, stderr)
+	case "cache":
+		return runCache(args[1:], stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintf(stdout, "ply %s\n", version)
 		return ExitOK

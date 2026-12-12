@@ -110,7 +110,7 @@ A committed manifest is input from whoever wrote the repo, and that could be any
 | Codex | link in `.agents/skills/` | per session: `ply run codex` passes `-c mcp_servers.…` | not possible yet |
 | Gemini CLI | link in `.agents/skills/` (trusted folders) | not possible yet | not possible yet |
 
-Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. MCP servers and plugins from every layer reach an agent only when you start it with `ply run`, which passes them for that session. Plugins are fetched into `ply`'s cache, never installed into an agent. [Supported agents](docs/agents.md) has the details, including how to check and undo each change; [decisions](docs/decisions/) explains why.
+Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. MCP servers and plugins from every layer reach an agent only when you start it with `ply run`, which passes them for that session. Plugins are fetched into `ply`'s cache, never installed into an agent. The cache is shared by every repo on the machine: `ply cache clean` removes commits unused for 30 days, and a repo whose skills it removed gets them back at its next `ply sync` or `ply run`. [Supported agents](docs/agents.md) has the details, including how to check and undo each change; [decisions](docs/decisions/) explains why.
 
 ## Commands
 
@@ -124,6 +124,7 @@ Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, a
 | `ply run <agent> [args]` | Sync if needed, then start the agent with your arguments. |
 | `ply approve [path]` | Approve the MCP servers and plugins this repo asks for. `--yes` skips the question. |
 | `ply trust <source>` | Trust a remote layer that repos extend, so CI isn't asked. |
+| `ply cache clean` | Remove cached commits no repo has used for 30 days. `--all` empties the cache; `--dry-run` only lists. |
 | `ply clean` | Remove everything `ply` wrote in this repo. `--all` does it everywhere. |
 
 Exit codes: `0` OK, `1` drift or invalid, `2` usage error. `status` and `validate` take `--json`.
@@ -144,7 +145,7 @@ Most people start their agent directly, not through `ply run`. For agents with a
 
 Early and not released yet.
 
-**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, `ply run` with MCP servers for Claude Code, Codex and Copilot CLI, and plugins from git marketplaces for Claude Code and Copilot CLI.
+**Works now:** the manifest, layered merge (including `extends` to local paths and git, with the trust prompt and `ply trust`), approving a repo's MCP servers and plugins, `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders and git, `ply run` with MCP servers for Claude Code, Codex and Copilot CLI, plugins from git marketplaces for Claude Code and Copilot CLI, and `ply cache clean`.
 
 **Planned:**
 

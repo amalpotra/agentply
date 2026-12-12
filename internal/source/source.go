@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // ErrNotFetched means the source isn't in the cache and the network wasn't allowed.
@@ -173,6 +174,8 @@ func (c *Cache) Fetch(src Source) (string, error) {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return "", fmt.Errorf("%s has no folder %q at %s", src.URL, src.Path, short(commit))
 	}
+	now := time.Now()
+	_ = os.Chtimes(tree, now, now)
 	if fetchErr != nil {
 		return dir, fmt.Errorf("%v; %w", fetchErr, ErrUsingCache)
 	}
