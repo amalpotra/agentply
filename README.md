@@ -101,14 +101,14 @@ A committed manifest is input from whoever wrote the repo, and that could be any
 
 `ply` writes only to places that are **not committed**. It records every file it writes, so `ply clean` can remove exactly those and nothing else.
 
-| Agent | User scope | Per repo |
-|---|---|---|
-| Claude Code | `~/.claude/skills`, `claude mcp add --scope user` | `.claude/skills/<name>` links (git-excluded), `claude mcp add --scope local` |
-| Codex | `~/.codex/config.toml` for MCP; skills folder to be confirmed | to be confirmed |
-| Copilot CLI | `~/.copilot` | to be confirmed |
-| Gemini CLI | `~/.gemini` | to be confirmed |
+| Agent | Shared skills per repo | MCP per repo | MCP at user scope |
+|---|---|---|---|
+| Claude Code | link in `.claude/skills/` | `claude mcp add --scope local` (stored outside the repo) | `claude mcp add --scope user` |
+| Copilot CLI | link in `.claude/skills/` or `.agents/skills/` | per session: `ply run copilot` passes `--additional-mcp-config` | `copilot mcp add` |
+| Codex | link in `.agents/skills/` | per session: `ply run codex` passes `-c mcp_servers.…` | `codex mcp add` |
+| Gemini CLI | link in `.agents/skills/` (trusted folders) | per session: `ply run gemini` limits servers with `--allowed-mcp-server-names` | `gemini mcp add --scope user` |
 
-Every location is checked against each agent's current release before it ships. "To be confirmed" means that agent may only get per-repo config through `ply run`.
+Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. Only Claude Code has an uncommitted per-repo place for MCP servers. Copilot CLI, Codex and Gemini CLI get per-repo servers only when started through `ply run`; `ply status` says so. [Supported agents](docs/agents.md) has the details, including how to check and undo each change; [decisions](docs/decisions/) explains why.
 
 ## Commands
 

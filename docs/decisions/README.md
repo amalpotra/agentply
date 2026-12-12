@@ -1,0 +1,9 @@
+# Decisions
+
+Short records of design choices and why they were made. Each one is a page: context, decision, consequences. A new record replaces an old one rather than editing it.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-link-shared-skills-twice.md) | Link shared skills into both `.claude/skills` and `.agents/skills` | accepted |
+| [0002](0002-per-repo-mcp-without-committed-files.md) | Per-repo MCP servers never go into committed files | accepted |
+| [0003](0003-use-agent-clis-to-write-config.md) | Write agent config through each agent's own CLI | accepted |
