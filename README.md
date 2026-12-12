@@ -102,14 +102,14 @@ A committed manifest is input from whoever wrote the repo, and that could be any
 
 `ply` writes only to places that are **not committed**. It records every file it writes, so `ply clean` can remove exactly those and nothing else.
 
-| Agent | Shared skills per repo | MCP per repo | MCP at user scope |
-|---|---|---|---|
-| Claude Code | link in `.claude/skills/` | `claude mcp add --scope local` (stored outside the repo) | `claude mcp add --scope user` |
-| Copilot CLI | link in `.claude/skills/` or `.agents/skills/` | per session: `ply run copilot` passes `--additional-mcp-config` | `copilot mcp add` |
-| Codex | link in `.agents/skills/` | per session: `ply run codex` passes `-c mcp_servers.…` | `codex mcp add` |
-| Gemini CLI | link in `.agents/skills/` (trusted folders) | per session: `ply run gemini` limits servers with `--allowed-mcp-server-names` | `gemini mcp add --scope user` |
+| Agent | Shared skills | MCP servers |
+|---|---|---|
+| Claude Code | link in `.claude/skills/` | per session: `ply run claude` passes `--mcp-config` |
+| Copilot CLI | link in `.claude/skills/` or `.agents/skills/` | per session: `ply run copilot` passes `--additional-mcp-config` |
+| Codex | link in `.agents/skills/` | per session: `ply run codex` passes `-c mcp_servers.…` |
+| Gemini CLI | link in `.agents/skills/` (trusted folders) | not possible yet |
 
-Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. Only Claude Code has an uncommitted per-repo place for MCP servers. Copilot CLI, Codex and Gemini CLI get per-repo servers only when started through `ply run`; `ply status` says so. [Supported agents](docs/agents.md) has the details, including how to check and undo each change; [decisions](docs/decisions/) explains why.
+Each shared skill is linked into both `.claude/skills/` and `.agents/skills/`, and both paths go into git's exclude file. MCP servers from every layer reach an agent only when you start it with `ply run`, which passes them for that session. [Supported agents](docs/agents.md) has the details, including how to check and undo each change; [decisions](docs/decisions/) explains why.
 
 ## Commands
 
@@ -141,12 +141,12 @@ Most people start their agent directly, not through `ply run`. For agents with a
 
 Early and not released yet.
 
-**Works now:** the manifest, layered merge (including `extends` to local paths), `ply status`, `ply validate`, and `ply sync` and `ply clean` for skills from local folders.
+**Works now:** the manifest, layered merge (including `extends` to local paths), `ply status`, `ply validate`, `ply sync` and `ply clean` for skills from local folders, and `ply run` with MCP servers for Claude Code, Codex and Copilot CLI.
 
 **Planned:**
 
-- Syncing skills from git and MCP servers, starting with Claude Code and Codex.
-- MCP servers for Copilot CLI and Gemini CLI; plugins; `extends` from git; `clean --all`; the trust prompt.
+- Syncing skills from git.
+- Plugins; `extends` from git; `clean --all`; the trust prompt.
 - Sub-agent conversion, the drift hook, the GitHub Action.
 - Later: Cursor, OpenCode and other agents; optional OpenTelemetry setup for usage and cost.
 

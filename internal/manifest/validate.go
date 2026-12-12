@@ -32,6 +32,9 @@ func Validate(layers []Layer, r Result) []Problem {
 			continue
 		}
 		for _, name := range slices.Sorted(maps.Keys(l.Manifest.Catalogue)) {
+			if !validServerName(name) {
+				add(l.Path, "catalogue server %q: use only letters, digits, - and _", name)
+			}
 			first := r.Catalogue[name]
 			if first.From.Path != l.Path && first.Server != l.Manifest.Catalogue[name] {
 				add(l.Path, "catalogue server %q is already defined differently in %s", name, first.From.Path)
@@ -62,6 +65,10 @@ func Validate(layers []Layer, r Result) []Problem {
 		}
 	}
 	return problems
+}
+
+func validServerName(name string) bool {
+	return name != "" && strings.Trim(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == ""
 }
 
 func repoSide(k Kind) bool { return k == Repo || k == Local }

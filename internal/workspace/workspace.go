@@ -189,7 +189,7 @@ func Plan(r Repo, skills []manifest.Item) (Changes, []manifest.Problem, []string
 	return Changes{Actions: actions, Links: links}, problems, warnings
 }
 
-// CleanPlan works out the actions that remove everything ply recorded writing.
+// CleanPlan works out the actions that remove everything ply wrote: recorded links, session MCP files, its exclude block and its record.
 func CleanPlan(r Repo) (Changes, error) {
 	state, err := readState(r.State)
 	if err != nil {
@@ -200,6 +200,10 @@ func CleanPlan(r Repo) (Changes, error) {
 		if path := filepath.Join(r.Root, filepath.FromSlash(rel)); isSymlink(path) {
 			actions = append(actions, Action{Op: Unlink, Path: path})
 		}
+	}
+	sessionFiles, _ := filepath.Glob(filepath.Join(filepath.Dir(r.State), "mcp-*.json"))
+	for _, path := range sessionFiles {
+		actions = append(actions, Action{Op: Unlink, Path: path})
 	}
 	if current, _ := os.ReadFile(r.Exclude); !bytes.Equal(withBlock(current, nil), current) {
 		actions = append(actions, Action{Op: Exclude, Path: r.Exclude})

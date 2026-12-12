@@ -2,7 +2,7 @@
 
 This page says exactly what `ply` writes for each agent, where, and how to undo it. `ply` never edits a committed file. Everything it writes per repo is kept out of git with your repo's exclude file, and recorded so `ply clean` can remove it.
 
-Shared skills from local folders work for all four agents today, because each one reads the linked folders. MCP servers and plugins are planned, for Claude Code and Codex first, then Copilot CLI and Gemini CLI.
+Shared skills from local folders work for all four agents today, because each one reads the linked folders. MCP servers work through `ply run` for Claude Code, Codex and Copilot CLI. Plugins are planned.
 
 ## What `ply` writes
 
@@ -21,16 +21,18 @@ Your repo's own skills, committed in either folder, are left alone.
 
 ### MCP servers
 
-| Agent | User layer | Repo layer |
-|---|---|---|
-| Claude Code | `claude mcp add --scope user` | `claude mcp add --scope local`, stored in Claude Code's own config outside the repo |
-| Codex | `codex mcp add` | only in sessions started with `ply run codex`, passed with `-c` |
-| Copilot CLI | `copilot mcp add` | only in sessions started with `ply run copilot`, passed with `--additional-mcp-config` |
-| Gemini CLI | `gemini mcp add --scope user` | only in sessions started with `ply run gemini`, limited with `--allowed-mcp-server-names` |
+Servers from every layer are passed to the agent for one session, when you start it with `ply run`:
 
-Codex, Copilot CLI and Gemini CLI have no place outside the repo for per-repo servers. If you start them directly, they get your user-layer servers but not the repo's, and `ply status` shows those servers as not applied.
+| Agent | How `ply run` passes them |
+|---|---|
+| Claude Code | `--mcp-config=<file>` |
+| Codex | `-c mcp_servers.<name>.url=…` |
+| Copilot CLI | `--additional-mcp-config=@<file>` |
+| Gemini CLI | not possible yet; it starts without them, with a warning |
 
-`ply` registers servers without credentials. When a server needs a token, `ply` prints the command to add it yourself.
+The files are written to `ply`'s folder inside the git directory, never into an agent's own config, and `ply clean` removes them. Start an agent directly and it has only the servers in its own config.
+
+`ply` passes servers without credentials. Signing in stays with each agent.
 
 ### Plugins
 

@@ -31,36 +31,50 @@ func runSync(args []string, stdout, stderr io.Writer) int {
 		return ExitFail
 	}
 
-	l := loadLayers(repoPath)
-	report := syncReport{Actions: []workspace.Action{}, diagnostics: l.diagnostics}
-	var changes workspace.Changes
-	var repo workspace.Repo
-	if len(l.Layers) > 0 {
-		merged := manifest.Merge(l.Layers)
-		report.Problems = append(report.Problems, manifest.Validate(l.Layers, merged)...)
-		if len(report.Problems) == 0 {
-			repo, err = workspace.Locate(filepath.Dir(repoPath))
-			if err != nil {
-				report.Problems = append(report.Problems, manifest.Problem{Path: repoPath, Message: err.Error()})
-			} else {
-				var problems []manifest.Problem
-				var warnings []string
-				changes, problems, warnings = workspace.Plan(repo, merged.Skills)
-				report.Problems = append(report.Problems, problems...)
-				report.Warnings = append(report.Warnings, warnings...)
-			}
-		}
-	}
+	s := syncRepo(repoPath, !*dryRun && !*check)
+	return finish(stdout, stderr, *asJSON, s.syncReport, *dryRun || *check, *check)
+}
 
-	if len(report.Problems) == 0 && len(changes.Actions) > 0 {
-		report.Actions = changes.Actions
-		if !*dryRun && !*check {
-			if err := workspace.Apply(repo, changes); err != nil {
-				report.Problems = append(report.Problems, manifest.Problem{Path: repo.Root, Message: err.Error()})
-			}
+// synced is the outcome of syncing a repo, with what ply run needs to start an agent.
+type synced struct {
+	syncReport
+	merged manifest.Result
+	repo   workspace.Repo
+}
+
+// syncRepo validates the layers for repoPath and plans the skill sync; with apply it also carries it out.
+func syncRepo(repoPath string, apply bool) synced {
+	l := loadLayers(repoPath)
+	s := synced{syncReport: syncReport{Actions: []workspace.Action{}, diagnostics: l.diagnostics}}
+	fail := func(path string, err error) {
+		s.Problems = append(s.Problems, manifest.Problem{Path: path, Message: err.Error()})
+	}
+	if len(l.Layers) == 0 {
+		return s
+	}
+	s.merged = manifest.Merge(l.Layers)
+	s.Problems = append(s.Problems, manifest.Validate(l.Layers, s.merged)...)
+	if len(s.Problems) > 0 {
+		return s
+	}
+	var err error
+	if s.repo, err = workspace.Locate(filepath.Dir(repoPath)); err != nil {
+		fail(repoPath, err)
+		return s
+	}
+	changes, problems, warnings := workspace.Plan(s.repo, s.merged.Skills)
+	s.Problems = append(s.Problems, problems...)
+	s.Warnings = append(s.Warnings, warnings...)
+	if len(s.Problems) > 0 || len(changes.Actions) == 0 {
+		return s
+	}
+	s.Actions = changes.Actions
+	if apply {
+		if err := workspace.Apply(s.repo, changes); err != nil {
+			fail(s.repo.Root, err)
 		}
 	}
-	return finish(stdout, stderr, *asJSON, report, *dryRun || *check, *check)
+	return s
 }
 
 func runClean(args []string, stdout, stderr io.Writer) int {

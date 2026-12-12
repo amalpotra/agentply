@@ -1,6 +1,6 @@
 # 0002: Per-repo MCP servers never go into committed files
 
-**Status:** accepted, December 2026
+**Status:** replaced by [0004](0004-repo-mcp-only-through-ply-run.md), December 2026
 
 ## Context
 

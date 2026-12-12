@@ -129,6 +129,8 @@ func TestValidate(t *testing.T) {
 			}},
 		{name: "user redefines a server", repo: `{"version":1}`, user: `{"version":1,"catalogue":{"github":{"url":"https://other.example"}}}`,
 			want: []string{`user.json: catalogue server "github" is already defined differently in org.json`}},
+		{name: "user names a server badly", repo: `{"version":1}`, user: `{"version":1,"catalogue":{"acme.docs":{"url":"https://d.example"}}}`,
+			want: []string{`user.json: catalogue server "acme.docs": use only letters, digits, - and _`}},
 		{name: "user repeats a server identically", repo: `{"version":1}`, user: `{"version":1,"catalogue":{"github":{"url":"https://gh.example/mcp"}}}`},
 	}
 	for _, tt := range tests {
