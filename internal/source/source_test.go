@@ -247,6 +247,8 @@ func TestUntarKeepsLinksInsideOnly(t *testing.T) {
 		{Name: "skill/ref.md", Typeflag: tar.TypeSymlink, Linkname: "shared.md"},
 		{Name: "skill/up.md", Typeflag: tar.TypeSymlink, Linkname: "../../outside"},
 		{Name: "skill/abs.md", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"},
+		{Name: "skill/drive.md", Typeflag: tar.TypeSymlink, Linkname: "C:/Windows"},
+		{Name: "skill/back.md", Typeflag: tar.TypeSymlink, Linkname: `\Windows`},
 		{Name: "skill/p/q", Typeflag: tar.TypeSymlink, Linkname: ".."},
 		{Name: "skill/p/q/s.md", Typeflag: tar.TypeSymlink, Linkname: "../../outside"},
 		{Name: "skill/ref.md", Typeflag: tar.TypeReg, Mode: 0o644},
@@ -265,7 +267,7 @@ func TestUntarKeepsLinksInsideOnly(t *testing.T) {
 			t.Errorf("link inside the tree: %v", err)
 		}
 	}
-	for _, name := range []string{"up.md", "abs.md", "s.md"} {
+	for _, name := range []string{"up.md", "abs.md", "drive.md", "back.md", "s.md"} {
 		if _, err := os.Lstat(filepath.Join(dir, "skill", name)); err == nil {
 			t.Errorf("%s: link escaping the tree was written", name)
 		}

@@ -265,7 +265,8 @@ func untar(r io.Reader, dir string) error {
 			err = writeFile(target, tr, fileMode(h.Mode))
 		case tar.TypeSymlink:
 			link := filepath.FromSlash(h.Linkname)
-			if !filepath.IsAbs(link) && filepath.IsLocal(filepath.Join(filepath.Dir(name), link)) {
+			rooted := strings.HasPrefix(h.Linkname, "/") || strings.ContainsAny(h.Linkname, `\:`)
+			if !rooted && filepath.IsLocal(filepath.Join(filepath.Dir(name), link)) {
 				if err = os.MkdirAll(filepath.Dir(target), 0o755); err == nil && os.Symlink(link, target) == nil {
 					links[name] = true
 				}
