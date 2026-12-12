@@ -183,6 +183,11 @@ func TestClean(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(repo, ".git", "ply", "state.json")); err == nil {
 		t.Error("record still there")
 	}
+	for _, dir := range []string{".claude", ".agents", ".git/ply"} {
+		if _, err := os.Stat(filepath.Join(repo, dir)); err == nil {
+			t.Errorf("empty folder %s left behind", dir)
+		}
+	}
 	if data, _ := os.ReadFile(filepath.Join(repo, "skills", "release", "SKILL.md")); string(data) != skillFile {
 		t.Error("clean touched the skill's source")
 	}

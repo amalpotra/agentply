@@ -29,6 +29,9 @@ func Validate(layers []Layer, r Result) []Problem {
 			for _, mk := range l.Manifest.Allow.Marketplaces {
 				add(l.Path, "marketplace %q: a %s layer can't allow marketplaces", mk, l.Kind)
 			}
+			if l.Kind == Repo && (len(l.Manifest.Catalogue) > 0 || len(l.Manifest.Allow.Marketplaces) > 0) {
+				add(l.Path, "if this is an org or team layer, repos should use it through \"extends\" instead of running ply in its folder")
+			}
 			continue
 		}
 		for _, name := range slices.Sorted(maps.Keys(l.Manifest.Catalogue)) {

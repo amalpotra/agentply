@@ -25,6 +25,9 @@ var launch = func(bin string, args []string, stdout, stderr io.Writer) int {
 		return ExitOK
 	case errors.As(err, &exit):
 		return exit.ExitCode()
+	case errors.Is(err, exec.ErrNotFound):
+		fmt.Fprintf(stderr, "ply run: %s isn't installed, or isn't on your PATH\n", bin)
+		return ExitFail
 	default:
 		fmt.Fprintf(stderr, "ply run: %v\n", err)
 		return ExitFail
@@ -57,11 +60,11 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 
 	printWarnings(stderr, report.Warnings)
 	for _, a := range report.Actions {
-		fmt.Fprintln(stderr, "ply: "+a.String())
+		fmt.Fprintln(stderr, "ply: "+short(a.String()))
 	}
 	if len(report.Problems) > 0 {
 		for _, p := range report.Problems {
-			fmt.Fprintln(stderr, p)
+			fmt.Fprintln(stderr, short(p.String()))
 		}
 		fmt.Fprintf(stderr, "ply run: not starting %s until these are fixed\n", agent)
 		return ExitFail

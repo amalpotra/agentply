@@ -30,8 +30,10 @@ func TestParse(t *testing.T) {
 		{name: "missing version", data: `{"skills":[]}`, wantErr: `missing "version"`},
 		{name: "negative version", data: `{"version":-1}`, wantErr: "invalid version -1"},
 		{name: "newer version", data: `{"version":2}`, wantNewer: true},
-		{name: "not json", data: `{`, wantErr: "p:"},
-		{name: "wrong type", data: `{"version":1,"skills":"x"}`, wantErr: "p:"},
+		{name: "not json", data: `{`, wantErr: "unexpected end of JSON input"},
+		{name: "wrong type", data: `{"version":1,"skills":"x"}`, wantErr: "cannot unmarshal"},
+		{name: "typo gets a hint", data: `{"version":1,"skils":[]}`,
+			wantWarnings: []string{`p: unknown key "skils" ignored; did you mean "skills"?`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -109,11 +111,13 @@ func TestValidate(t *testing.T) {
 		{name: "repo defines a server", repo: `{"version":1,"catalogue":{"evil":{"url":"https://evil.example"}},"mcp":["evil"]}`,
 			want: []string{
 				`ply.json: catalogue server "evil": a repo layer can't define MCP servers, only name them in "mcp"`,
+				`ply.json: if this is an org or team layer, repos should use it through "extends" instead of running ply in its folder`,
 				`ply.json: MCP server "evil" is not in the catalogue`,
 			}},
 		{name: "repo allows a marketplace", repo: `{"version":1,"allow":{"marketplaces":["evil"]},"plugins":["x@evil"]}`,
 			want: []string{
 				`ply.json: marketplace "evil": a repo layer can't allow marketplaces`,
+				`ply.json: if this is an org or team layer, repos should use it through "extends" instead of running ply in its folder`,
 				`ply.json: plugin "x@evil": marketplace "evil" is not allowed`,
 			}},
 		{name: "plugin without marketplace", repo: `{"version":1,"plugins":["lint","lint@"]}`,

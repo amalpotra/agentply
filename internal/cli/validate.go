@@ -42,10 +42,10 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	} else {
 		printWarnings(stderr, report.Warnings)
 		for _, p := range report.Problems {
-			fmt.Fprintln(stdout, p)
+			fmt.Fprintln(stdout, short(p.String()))
 		}
 		if report.Valid {
-			fmt.Fprintf(stdout, "%s: valid\n", repoPath)
+			fmt.Fprintf(stdout, "%s: valid\n", short(repoPath))
 		}
 	}
 	if !report.Valid {

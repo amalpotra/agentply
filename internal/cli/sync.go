@@ -117,14 +117,14 @@ func finish(stdout, stderr io.Writer, asJSON bool, r syncReport, preview, check 
 	} else {
 		printWarnings(stderr, r.Warnings)
 		for _, p := range r.Problems {
-			fmt.Fprintln(stdout, p)
+			fmt.Fprintln(stdout, short(p.String()))
 		}
 		prefix := ""
 		if preview {
 			prefix = "would "
 		}
 		for _, a := range r.Actions {
-			fmt.Fprintln(stdout, prefix+a.String())
+			fmt.Fprintln(stdout, prefix+short(a.String()))
 		}
 		if len(r.Problems) == 0 && len(r.Actions) == 0 {
 			fmt.Fprintln(stdout, "up to date")

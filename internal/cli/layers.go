@@ -131,7 +131,7 @@ func (r *loaded) load(kind manifest.Kind, path string, optional bool) (manifest.
 	case errors.Is(err, fs.ErrNotExist):
 		r.Problems = append(r.Problems, manifest.Problem{Path: path, Message: "not found"})
 	case errors.Is(err, manifest.ErrNewerVersion):
-		r.Warnings = append(r.Warnings, err.Error()+"; layer skipped")
+		r.Warnings = append(r.Warnings, path+": "+err.Error()+"; layer skipped")
 	default:
 		r.Problems = append(r.Problems, manifest.Problem{Path: path, Message: err.Error()})
 	}
@@ -218,6 +218,31 @@ func userManifestPath() string {
 
 func printWarnings(stderr io.Writer, warnings []string) {
 	for _, w := range warnings {
-		fmt.Fprintf(stderr, "warning: %s\n", w)
+		fmt.Fprintf(stderr, "warning: %s\n", short(w))
 	}
+}
+
+// short makes absolute paths in text output relative to the working folder or its parent, or starts them with ~ under the home folder.
+func short(s string) string {
+	sep := string(filepath.Separator)
+	var replace []string
+	if wd, err := os.Getwd(); err == nil {
+		dirs := []string{wd}
+		if real, err := filepath.EvalSymlinks(wd); err == nil && real != wd {
+			dirs = append(dirs, real)
+		}
+		for _, d := range dirs {
+			replace = append(replace, d+sep, "")
+		}
+		for _, d := range dirs {
+			replace = append(replace, filepath.Dir(d)+sep, ".."+sep)
+		}
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		replace = append(replace, home+sep, "~"+sep)
+	}
+	for i := 0; i < len(replace); i += 2 {
+		s = strings.ReplaceAll(s, replace[i], replace[i+1])
+	}
+	return s
 }

@@ -45,7 +45,7 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 			return ExitFail
 		}
 		for _, line := range lines {
-			fmt.Fprintln(stdout, line)
+			fmt.Fprintln(stdout, short(line))
 		}
 		return ExitOK
 	}
@@ -95,7 +95,7 @@ func printStatus(w io.Writer, r statusReport) {
 	}
 	section("defaults", defaults)
 	for _, p := range r.Problems {
-		problems = append(problems, p.String())
+		problems = append(problems, short(p.String()))
 	}
 	section("problems", problems)
 }

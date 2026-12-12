@@ -163,3 +163,30 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(data)
 }
+
+func TestLaunchNamesMissingAgent(t *testing.T) {
+	var stderr strings.Builder
+	if code := launch("ply-no-such-agent", nil, io.Discard, &stderr); code != ExitFail {
+		t.Errorf("exit %d, want %d", code, ExitFail)
+	}
+	if !strings.Contains(stderr.String(), "ply-no-such-agent isn't installed") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+}
+
+func TestShortPaths(t *testing.T) {
+	dir := t.TempDir()
+	repo := filepath.Join(dir, "repo")
+	if err := os.Mkdir(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(repo)
+	t.Setenv("HOME", filepath.Join(dir, "home"))
+	t.Setenv("USERPROFILE", filepath.Join(dir, "home"))
+	sep := string(filepath.Separator)
+	in := "link " + filepath.Join(repo, ".claude", "x") + " -> " + filepath.Join(dir, "org", "x")
+	want := "link " + ".claude" + sep + "x" + " -> " + ".." + sep + "org" + sep + "x"
+	if got := short(in); got != want {
+		t.Errorf("short(%q) = %q, want %q", in, got, want)
+	}
+}

@@ -77,25 +77,60 @@ func Load(kind Kind, path string) (Layer, []string, error) {
 func Parse(kind Kind, path string, data []byte) (Layer, []string, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return Layer{}, nil, fmt.Errorf("%s: %w", path, err)
+		return Layer{}, nil, err
 	}
 	var warnings []string
 	for _, key := range slices.Sorted(maps.Keys(raw)) {
-		if !knownKeys[key] {
-			warnings = append(warnings, fmt.Sprintf("%s: unknown key %q ignored", path, key))
+		if knownKeys[key] {
+			continue
 		}
+		msg := fmt.Sprintf("%s: unknown key %q ignored", path, key)
+		if hint := closestKey(key); hint != "" {
+			msg += fmt.Sprintf("; did you mean %q?", hint)
+		}
+		warnings = append(warnings, msg)
 	}
 	var m Manifest
 	if err := json.NewDecoder(bytes.NewReader(data)).Decode(&m); err != nil {
-		return Layer{}, warnings, fmt.Errorf("%s: %w", path, err)
+		return Layer{}, warnings, err
 	}
 	switch {
 	case m.Version == 0:
-		return Layer{}, warnings, fmt.Errorf("%s: missing \"version\"", path)
+		return Layer{}, warnings, errors.New(`missing "version"`)
 	case m.Version > SchemaVersion:
-		return Layer{}, warnings, fmt.Errorf("%s: version %d: %w", path, m.Version, ErrNewerVersion)
+		return Layer{}, warnings, fmt.Errorf("version %d: %w", m.Version, ErrNewerVersion)
 	case m.Version < 0:
-		return Layer{}, warnings, fmt.Errorf("%s: invalid version %d", path, m.Version)
+		return Layer{}, warnings, fmt.Errorf("invalid version %d", m.Version)
 	}
 	return Layer{Kind: kind, Path: path, Manifest: m}, warnings, nil
+}
+
+// closestKey returns the known key at most two edits away from key, if there is one.
+func closestKey(key string) string {
+	best, bestDist := "", 3
+	for _, k := range slices.Sorted(maps.Keys(knownKeys)) {
+		if d := editDistance(key, k); d < bestDist {
+			best, bestDist = k, d
+		}
+	}
+	return best
+}
+
+func editDistance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur := []int{i}
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur = append(cur, min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost))
+		}
+		prev = cur
+	}
+	return prev[len(b)]
 }

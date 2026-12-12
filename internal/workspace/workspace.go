@@ -220,7 +220,9 @@ func Apply(r Repo, c Changes) error {
 		var err error
 		switch a.Op {
 		case Unlink:
-			err = os.Remove(a.Path)
+			if err = os.Remove(a.Path); err == nil {
+				removeEmptyParents(r, a.Path)
+			}
 		case Link:
 			if err = os.MkdirAll(filepath.Dir(a.Path), 0o755); err == nil {
 				err = os.Symlink(a.Target, a.Path)
@@ -310,6 +312,9 @@ func writeState(r Repo, links []string) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
+		if err == nil {
+			removeEmptyParents(r, r.State)
+		}
 		return err
 	}
 	data, err := json.MarshalIndent(State{Links: relLinks(r, links)}, "", "  ")
@@ -333,6 +338,15 @@ func relLinks(r Repo, links []string) []string {
 	}
 	slices.Sort(rels)
 	return rels
+}
+
+// removeEmptyParents removes the folders above path that are now empty, stopping at the repo root.
+func removeEmptyParents(r Repo, path string) {
+	for dir := filepath.Dir(path); dir != r.Root && strings.HasPrefix(dir, r.Root+string(filepath.Separator)); dir = filepath.Dir(dir) {
+		if os.Remove(dir) != nil {
+			return
+		}
+	}
 }
 
 func isSymlink(path string) bool {
