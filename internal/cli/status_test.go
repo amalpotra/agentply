@@ -32,10 +32,10 @@ func TestStatusText(t *testing.T) {
 		t.Fatalf("exit code = %d, stderr: %s", code, stderr.String())
 	}
 	want := `skills
-  ./skills/release      repo
-  ./mine                repo, user
+  ./skills/release  repo
+  ./mine            repo, user
 mcp
-  github                repo
+  github  repo
 defaults
   claude.effort = high  user
   claude.model = opus   repo

@@ -10,9 +10,8 @@ import (
 )
 
 type validateReport struct {
-	Valid    bool               `json:"valid"`
-	Problems []manifest.Problem `json:"problems"`
-	Warnings []string           `json:"warnings"`
+	Valid bool `json:"valid"`
+	diagnostics
 }
 
 func runValidate(args []string, stdout, stderr io.Writer) int {
@@ -30,7 +29,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	}
 
 	l := loadLayers(repoPath)
-	report := validateReport{Problems: l.Problems, Warnings: l.Warnings}
+	report := validateReport{diagnostics: l.diagnostics}
 	if len(l.Layers) > 0 {
 		report.Problems = append(report.Problems, manifest.Validate(l.Layers, manifest.Merge(l.Layers))...)
 	}

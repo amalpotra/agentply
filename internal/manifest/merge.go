@@ -1,5 +1,7 @@
 package manifest
 
+import "slices"
+
 // Source names the layer an item or value came from.
 type Source struct {
 	Kind Kind   `json:"layer"`
@@ -68,32 +70,14 @@ func Merge(layers []Layer) Result {
 
 func addItems(items []Item, names []string, src Source) []Item {
 	for _, name := range names {
-		i := indexOf(items, name)
+		i := slices.IndexFunc(items, func(it Item) bool { return it.Name == name })
 		if i < 0 {
 			items = append(items, Item{Name: name, From: []Source{src}})
 			continue
 		}
-		if !hasSource(items[i].From, src) {
+		if !slices.Contains(items[i].From, src) {
 			items[i].From = append(items[i].From, src)
 		}
 	}
 	return items
-}
-
-func indexOf(items []Item, name string) int {
-	for i, it := range items {
-		if it.Name == name {
-			return i
-		}
-	}
-	return -1
-}
-
-func hasSource(from []Source, src Source) bool {
-	for _, s := range from {
-		if s == src {
-			return true
-		}
-	}
-	return false
 }

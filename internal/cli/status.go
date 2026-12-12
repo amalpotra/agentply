@@ -1,11 +1,10 @@
 package cli
 
 import (
-	"bytes"
 	"flag"
 	"fmt"
 	"io"
-	"sort"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -13,9 +12,8 @@ import (
 )
 
 type statusReport struct {
-	Config   manifest.Result    `json:"config"`
-	Problems []manifest.Problem `json:"problems"`
-	Warnings []string           `json:"warnings"`
+	Config manifest.Result `json:"config"`
+	diagnostics
 }
 
 func runStatus(args []string, stdout, stderr io.Writer) int {
@@ -34,7 +32,7 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 	}
 
 	l := loadLayers(repoPath)
-	report := statusReport{Config: manifest.Merge(l.Layers), Problems: l.Problems, Warnings: l.Warnings}
+	report := statusReport{Config: manifest.Merge(l.Layers), diagnostics: l.diagnostics}
 	if len(l.Layers) > 0 {
 		report.Problems = append(report.Problems, manifest.Validate(l.Layers, report.Config)...)
 	}
@@ -67,41 +65,39 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 }
 
 func printStatus(w io.Writer, r statusReport) {
-	var buf bytes.Buffer
-	tw := tabwriter.NewWriter(&buf, 0, 0, 2, ' ', 0)
-	section := func(title string, items []manifest.Item) {
-		if len(items) == 0 {
+	section := func(title string, rows []string) {
+		if len(rows) == 0 {
 			return
 		}
-		fmt.Fprintf(tw, "%s\t\n", title)
-		for _, it := range items {
-			fmt.Fprintf(tw, "  %s\t%s\n", it.Name, layerNames(it.From))
+		fmt.Fprintln(w, title)
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		for _, row := range rows {
+			fmt.Fprintln(tw, "  "+row)
 		}
+		tw.Flush()
 	}
-	section("skills", r.Config.Skills)
-	section("mcp", r.Config.MCP)
-	section("plugins", r.Config.Plugins)
-	section("agents", r.Config.Agents)
+	items := func(list []manifest.Item) []string {
+		var rows []string
+		for _, it := range list {
+			rows = append(rows, it.Name+"\t"+layerNames(it.From))
+		}
+		return rows
+	}
+	section("skills", items(r.Config.Skills))
+	section("mcp", items(r.Config.MCP))
+	section("plugins", items(r.Config.Plugins))
+	section("agents", items(r.Config.Agents))
 
-	if len(r.Config.Defaults) > 0 {
-		fmt.Fprintln(tw, "defaults\t")
-		for _, name := range defaultNames(r.Config.Defaults) {
-			v, _ := lookupDefault(r.Config.Defaults, name)
-			fmt.Fprintf(tw, "  %s = %s\t%s\n", name, v.Value, v.From.Kind)
-		}
+	var defaults, problems []string
+	for _, name := range defaultNames(r.Config.Defaults) {
+		v, _ := lookupDefault(r.Config.Defaults, name)
+		defaults = append(defaults, fmt.Sprintf("%s = %s\t%s", name, v.Value, v.From.Kind))
 	}
-	if len(r.Problems) > 0 {
-		fmt.Fprintln(tw, "problems")
-		for _, p := range r.Problems {
-			fmt.Fprintf(tw, "  %s\n", p)
-		}
+	section("defaults", defaults)
+	for _, p := range r.Problems {
+		problems = append(problems, p.String())
 	}
-	tw.Flush()
-	for _, line := range strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n") {
-		if line != "" {
-			fmt.Fprintln(w, strings.TrimRight(line, " "))
-		}
-	}
+	section("problems", problems)
 }
 
 func explainItem(r manifest.Result, name string) []string {
@@ -146,7 +142,7 @@ func defaultNames(d map[string]map[string]manifest.Value) []string {
 			names = append(names, agent+"."+key)
 		}
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	return names
 }
 

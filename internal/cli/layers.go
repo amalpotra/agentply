@@ -53,14 +53,23 @@ func manifestPath(arg string) (string, error) {
 
 // loaded is every layer that could be read, with what went wrong on the way.
 type loaded struct {
-	Layers   []manifest.Layer
-	Warnings []string
-	Problems []manifest.Problem
+	Layers []manifest.Layer
+	diagnostics
+}
+
+// diagnostics are the problems and warnings every command reports.
+type diagnostics struct {
+	Problems []manifest.Problem `json:"problems"`
+	Warnings []string           `json:"warnings"`
+}
+
+func newDiagnostics() diagnostics {
+	return diagnostics{Problems: []manifest.Problem{}, Warnings: []string{}}
 }
 
 // loadLayers reads the repo manifest, then the user and local layers if they exist.
 func loadLayers(repoPath string) loaded {
-	r := loaded{Warnings: []string{}, Problems: []manifest.Problem{}}
+	r := loaded{diagnostics: newDiagnostics()}
 	fail := func(path string, err error) {
 		r.Problems = append(r.Problems, manifest.Problem{Path: path, Message: err.Error()})
 	}

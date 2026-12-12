@@ -2,6 +2,8 @@ package manifest
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -21,7 +23,7 @@ func Validate(layers []Layer, r Result) []Problem {
 	}
 	for _, l := range layers {
 		if repoSide(l.Kind) {
-			for _, name := range sortedKeys(l.Manifest.Catalogue) {
+			for _, name := range slices.Sorted(maps.Keys(l.Manifest.Catalogue)) {
 				add(l.Path, "catalogue server %q: a %s layer can't define MCP servers, only name them in \"mcp\"", name, l.Kind)
 			}
 			for _, mk := range l.Manifest.Allow.Marketplaces {
@@ -29,7 +31,7 @@ func Validate(layers []Layer, r Result) []Problem {
 			}
 			continue
 		}
-		for _, name := range sortedKeys(l.Manifest.Catalogue) {
+		for _, name := range slices.Sorted(maps.Keys(l.Manifest.Catalogue)) {
 			first := r.Catalogue[name]
 			if first.From.Path != l.Path && first.Server != l.Manifest.Catalogue[name] {
 				add(l.Path, "catalogue server %q is already defined differently in %s", name, first.From.Path)

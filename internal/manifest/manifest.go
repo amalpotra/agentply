@@ -6,8 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
-	"sort"
+	"slices"
 )
 
 // SchemaVersion is the newest manifest version this build understands.
@@ -29,7 +30,6 @@ const (
 
 // Manifest is one ply.json file.
 type Manifest struct {
-	Schema    string                       `json:"$schema,omitempty"`
 	Version   int                          `json:"version"`
 	Extends   []string                     `json:"extends,omitempty"`
 	Skills    []string                     `json:"skills,omitempty"`
@@ -80,7 +80,7 @@ func Parse(kind Kind, path string, data []byte) (Layer, []string, error) {
 		return Layer{}, nil, fmt.Errorf("%s: %w", path, err)
 	}
 	var warnings []string
-	for _, key := range sortedKeys(raw) {
+	for _, key := range slices.Sorted(maps.Keys(raw)) {
 		if !knownKeys[key] {
 			warnings = append(warnings, fmt.Sprintf("%s: unknown key %q ignored", path, key))
 		}
@@ -98,13 +98,4 @@ func Parse(kind Kind, path string, data []byte) (Layer, []string, error) {
 		return Layer{}, warnings, fmt.Errorf("%s: invalid version %d", path, m.Version)
 	}
 	return Layer{Kind: kind, Path: path, Manifest: m}, warnings, nil
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

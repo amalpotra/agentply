@@ -7,11 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/amalpotra/agentply/internal/manifest"
@@ -122,8 +122,11 @@ func Plan(r Repo, skills []manifest.Item) (Changes, []manifest.Problem, []string
 		if err == nil {
 			src, err = filepath.EvalSymlinks(src)
 		}
+		if errors.Is(err, fs.ErrNotExist) {
+			err = errors.New("folder not found")
+		}
 		if err != nil {
-			problems = append(problems, manifest.Problem{Path: listedIn, Message: fmt.Sprintf("skill %q: %v", it.Name, unwrapNotExist(err))})
+			problems = append(problems, manifest.Problem{Path: listedIn, Message: fmt.Sprintf("skill %q: %v", it.Name, err)})
 			continue
 		}
 		name := filepath.Base(src)
@@ -151,12 +154,12 @@ func Plan(r Repo, skills []manifest.Item) (Changes, []manifest.Problem, []string
 	}
 
 	var actions []Action
-	for _, path := range sortedKeys(recorded) {
+	for _, path := range slices.Sorted(maps.Keys(recorded)) {
 		if _, ok := want[path]; !ok && isSymlink(path) {
 			actions = append(actions, Action{Op: Unlink, Path: path})
 		}
 	}
-	for _, path := range sortedKeys(want) {
+	for _, path := range slices.Sorted(maps.Keys(want)) {
 		target := want[path]
 		current, err := os.Readlink(path)
 		switch {
@@ -171,7 +174,7 @@ func Plan(r Repo, skills []manifest.Item) (Changes, []manifest.Problem, []string
 		}
 	}
 
-	links := sortedKeys(want)
+	links := slices.Sorted(maps.Keys(want))
 	block, err := excludeBlock(r, links)
 	if err != nil {
 		problems = append(problems, manifest.Problem{Path: r.Root, Message: err.Error()})
@@ -324,7 +327,7 @@ func relLinks(r Repo, links []string) []string {
 		}
 		rels = append(rels, filepath.ToSlash(rel))
 	}
-	sort.Strings(rels)
+	slices.Sort(rels)
 	return rels
 }
 
@@ -335,20 +338,4 @@ func isSymlink(path string) bool {
 
 func isPrivilegeError(err error) bool {
 	return errors.Is(err, fs.ErrPermission) || strings.Contains(err.Error(), "privilege")
-}
-
-func unwrapNotExist(err error) error {
-	if errors.Is(err, fs.ErrNotExist) {
-		return errors.New("folder not found")
-	}
-	return err
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

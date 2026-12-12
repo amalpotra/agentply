@@ -11,9 +11,8 @@ import (
 )
 
 type syncReport struct {
-	Actions  []workspace.Action `json:"actions"`
-	Problems []manifest.Problem `json:"problems"`
-	Warnings []string           `json:"warnings"`
+	Actions []workspace.Action `json:"actions"`
+	diagnostics
 }
 
 func runSync(args []string, stdout, stderr io.Writer) int {
@@ -33,7 +32,7 @@ func runSync(args []string, stdout, stderr io.Writer) int {
 	}
 
 	l := loadLayers(repoPath)
-	report := syncReport{Actions: []workspace.Action{}, Problems: l.Problems, Warnings: l.Warnings}
+	report := syncReport{Actions: []workspace.Action{}, diagnostics: l.diagnostics}
 	var changes workspace.Changes
 	var repo workspace.Repo
 	if len(l.Layers) > 0 {
@@ -77,7 +76,7 @@ func runClean(args []string, stdout, stderr io.Writer) int {
 		path = "."
 	}
 
-	report := syncReport{Actions: []workspace.Action{}, Problems: []manifest.Problem{}, Warnings: []string{}}
+	report := syncReport{Actions: []workspace.Action{}, diagnostics: newDiagnostics()}
 	repo, err := workspace.Locate(path)
 	if err == nil {
 		var changes workspace.Changes
